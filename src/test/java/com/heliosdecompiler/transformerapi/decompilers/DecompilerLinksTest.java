@@ -14,7 +14,7 @@ import com.heliosdecompiler.transformerapi.decompilers.jadx.MapJadxArgs;
 
 import org.apache.commons.io.IOUtils;
 import org.jd.core.v1.util.ZipLoader;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -27,9 +27,9 @@ import jd.core.links.HyperlinkData;
 import jd.core.links.HyperlinkReferenceData;
 import jd.core.links.ReferenceData;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Regression coverage for hyperlink metadata produced by the supported decompilers.
@@ -37,27 +37,27 @@ import static org.junit.Assert.assertTrue;
 public class DecompilerLinksTest {
 
     @Test
-    public void testFernflowerProvidesLinks() throws Exception {
+    void testFernflowerProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.FERNFLOWER.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new FernflowerSettings(FernflowerSettings.defaults())));
     }
 
     @Test
-    public void testCfrProvidesLinks() throws Exception {
+    void testCfrProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.CFR.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new CFRSettings(CFRSettings.defaults())));
     }
 
     @Test
-    public void testJadxProvidesLinks() throws Exception {
+    void testJadxProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.JADX.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new MapJadxArgs(MapJadxArgs.defaults())));
     }
 
     @Test
-    public void testVineflowerProvidesLinks() throws Exception {
+    void testVineflowerProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.VINEFLOWER.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", Decompilers.VINEFLOWER.defaultSettings()));
     }
 
     @Test
-    public void testVineflowerKeepsAsmifierLinksOnAsmifierSource() throws Exception {
+    void testVineflowerKeepsAsmifierLinksOnAsmifierSource() throws Exception {
         DecompilationResult result = Decompilers.VINEFLOWER.decompile(asmUtilLoader(), "org/objectweb/asm/util/ASMifier", Decompilers.VINEFLOWER.defaultSettings());
         String source = result.getDecompiledOutput();
         int visitStart = source.indexOf("public void visit(int version");
@@ -73,34 +73,34 @@ public class DecompilerLinksTest {
     }
 
     @Test
-    public void testFernflowerProvidesBeanLinks() throws Exception {
+    void testFernflowerProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.FERNFLOWER.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new FernflowerSettings(FernflowerSettings.defaults())));
     }
 
     @Test
-    public void testCfrProvidesBeanLinks() throws Exception {
+    void testCfrProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.CFR.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new CFRSettings(CFRSettings.defaults())));
     }
 
     @Test
-    public void testJadxProvidesBeanLinks() throws Exception {
+    void testJadxProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.JADX.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new MapJadxArgs(MapJadxArgs.defaults())));
     }
 
     @Test
-    public void testFernflowerProvidesCoverageLinks() throws Exception {
+    void testFernflowerProvidesCoverageLinks() throws Exception {
         DecompilationResult result = Decompilers.FERNFLOWER.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
         assertProvidesCoverageLinks(result);
         assertTrue(result.getReferences().stream().anyMatch(DecompilerLinksTest::isSharedFieldReference));
     }
 
     @Test
-    public void testCfrProvidesCoverageLinks() throws Exception {
+    void testCfrProvidesCoverageLinks() throws Exception {
         assertProvidesCoverageLinks(Decompilers.CFR.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class"));
     }
 
     @Test
-    public void testJadxProvidesCoverageLinks() throws Exception {
+    void testJadxProvidesCoverageLinks() throws Exception {
         DecompilationResult result = Decompilers.JADX.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
         assertProvidesCoverageLinks(result);
         assertTrue(result.getReferences().stream().anyMatch(DecompilerLinksTest::isSharedFieldReference));
@@ -203,15 +203,14 @@ public class DecompilerLinksTest {
             int spanStart = hyperlink.getStartPosition();
             int spanEnd = hyperlink.getEndPosition();
             String span = source.substring(spanStart, spanEnd);
-            assertFalse("blank hyperlink span at " + spanStart, span.isBlank());
-            assertTrue("hyperlink should start on an identifier at " + spanStart + ": " + span, Character.isJavaIdentifierStart(span.charAt(0)));
-            assertTrue("hyperlink should end on an identifier at " + spanStart + ": " + span, Character.isJavaIdentifierPart(span.charAt(span.length() - 1)));
+            assertFalse(span.isBlank(), () -> "blank hyperlink span at " + spanStart);
+            assertTrue(Character.isJavaIdentifierStart(span.charAt(0)), () -> "hyperlink should start on an identifier at " + spanStart + ": " + span);
+            assertTrue(Character.isJavaIdentifierPart(span.charAt(span.length() - 1)), () -> "hyperlink should end on an identifier at " + spanStart + ": " + span);
         }
     }
 
     private static void assertReferenceSpan(DecompilationResult result, String source, int start, int end, String typeName, String name, String descriptor, String expectedText) {
         assertTrue(
-            "missing reference span for " + typeName + "." + name,
             result.getHyperlinks().subMap(start, end).values().stream()
                 .filter(HyperlinkReferenceData.class::isInstance)
                 .map(HyperlinkReferenceData.class::cast)
@@ -221,7 +220,8 @@ public class DecompilerLinksTest {
                         && name.equals(reference.getName())
                         && descriptor.equals(reference.getDescriptor())
                         && expectedText.equals(source.substring(hyperlink.getStartPosition(), hyperlink.getEndPosition()));
-                })
+                }),
+            () -> "missing reference span for " + typeName + "." + name
         );
     }
 

@@ -6,7 +6,7 @@
 
 package com.heliosdecompiler.transformerapi.common;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,13 +16,13 @@ import java.util.Map;
 import jd.core.DecompilationResult;
 import jd.core.links.ReferenceData;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class BytecodeSourceLinkerTest {
 
     @Test
-    public void testLinkIgnoresMissingSourceOrBytecode() {
+    void testLinkIgnoresMissingSourceOrBytecode() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(result, null, "com/heliosdecompiler/transformerapi/TestLinkCoverage", Map.of());
@@ -34,7 +34,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkSupportsInnerClassAsRootSource() {
+    void testLinkSupportsInnerClassAsRootSource() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(
@@ -99,7 +99,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkBuildsDescriptorsForQualifiedTypesAndFinalParameters() {
+    void testLinkBuildsDescriptorsForQualifiedTypesAndFinalParameters() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(
@@ -122,7 +122,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkResolvesRootTypeReferenceInsideInnerScope() {
+    void testLinkResolvesRootTypeReferenceInsideInnerScope() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(
@@ -144,7 +144,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkFallsBackToRootAndAmbiguousTypeResolutionWithRealInput() {
+    void testLinkFallsBackToRootAndAmbiguousTypeResolutionWithRealInput() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(
@@ -168,7 +168,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkCountsOnlyTopLevelCommasForArrayAndGenericArguments() {
+    void testLinkCountsOnlyTopLevelCommasForArrayAndGenericArguments() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(
@@ -185,7 +185,7 @@ public class BytecodeSourceLinkerTest {
     }
 
     @Test
-    public void testLinkHandlesEvenBackslashRunsBeforeClosingQuotes() {
+    void testLinkHandlesEvenBackslashRunsBeforeClosingQuotes() {
         DecompilationResult result = new DecompilationResult();
 
         BytecodeSourceLinker.link(

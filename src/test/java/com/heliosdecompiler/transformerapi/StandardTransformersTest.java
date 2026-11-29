@@ -18,7 +18,10 @@ package com.heliosdecompiler.transformerapi;
 import org.apache.commons.io.IOUtils;
 import org.jd.core.v1.loader.ClassPathLoader;
 import org.jd.core.v1.util.ZipLoader;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers;
 import com.heliosdecompiler.transformerapi.common.Loader;
@@ -37,6 +40,8 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers.CFR;
 import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers.ENGINE_CFR;
@@ -54,14 +59,18 @@ import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompile
 import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers.PROCYON;
 import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers.VINEFLOWER;
 import static com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers.valueOf;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import jd.core.DecompilationResult;
 
 public class StandardTransformersTest {
 
+    private static final String COMPACT_CLASS = "test/TestCompact";
+    private static final String COMPACT_ARCHIVE = "/test-compact-expand-inline.jar";
+    private static final String ROOT_CLASS = "com/heliosdecompiler/transformerapi/TestCompact";
+
     @Test
-    public void testValueOf() {
+    void testValueOf() {
         assertEquals(VINEFLOWER, valueOf(""));
         assertEquals(VINEFLOWER, valueOf(ENGINE_VINEFLOWER));
         assertEquals(FERNFLOWER, valueOf(ENGINE_FERNFLOWER));
@@ -74,258 +83,110 @@ public class StandardTransformersTest {
     }
 
     @Test
-    public void testGetDefault() {
+    void testGetDefault() {
         assertEquals(VINEFLOWER, Decompilers.getDefault());
     }
-    
-    @Test
-    public void testDecompileCFR() throws Exception {
-        testDecompile("/TestCompactCFR.txt", ENGINE_CFR, CFRSettings.defaults(), "test/TestCompact", "/test-compact-expand-inline.jar");
+
+    private record DecompilerCase(
+            String fixtureName,
+            String engineName,
+            Decompiler<?> decompiler,
+            Supplier<Map<String, String>> defaults,
+            Supplier<Map<String, String>> lineNumbers,
+            Supplier<Map<String, String>> classPathSettings) {
+
+        String compactFixture(String suffix) {
+            return "/TestCompact" + fixtureName + suffix + ".txt";
+        }
+
+        String throwableFixture() {
+            return "/TestThrowable" + fixtureName + ".txt";
+        }
+    }
+
+    static Stream<Arguments> decompilerCases() {
+        return Stream.of(
+            Arguments.argumentSet(ENGINE_CFR, new DecompilerCase(
+                "CFR", ENGINE_CFR, CFR,
+                CFRSettings::defaults, CFRSettings::lineNumbers, CFRSettings::defaults)),
+
+            Arguments.argumentSet(ENGINE_PROCYON, new DecompilerCase(
+                "Procyon", ENGINE_PROCYON, PROCYON,
+                MapDecompilerSettings::defaults, MapDecompilerSettings::lineNumbers, MapDecompilerSettings::defaults)),
+
+            Arguments.argumentSet(ENGINE_JADX, new DecompilerCase(
+                "JADX", ENGINE_JADX, JADX,
+                MapJadxArgs::defaults, MapJadxArgs::lineNumbers, Collections::emptyMap)),
+
+            Arguments.argumentSet(ENGINE_FERNFLOWER, new DecompilerCase(
+                "Fernflower", ENGINE_FERNFLOWER, FERNFLOWER,
+                Collections::emptyMap, FernflowerSettings::lineNumbers, Collections::emptyMap)),
+
+            Arguments.argumentSet(ENGINE_VINEFLOWER, new DecompilerCase(
+                "Vineflower", ENGINE_VINEFLOWER, VINEFLOWER,
+                Collections::emptyMap, VineflowerSettings::lineNumbers, Collections::emptyMap)),
+
+            Arguments.argumentSet(ENGINE_JD_CORE_V0, new DecompilerCase(
+                "JDCoreV0", ENGINE_JD_CORE_V0, JD_CORE_V0,
+                JDSettings::defaults, JDSettings::lineNumbers, JDSettings::defaults)),
+
+            Arguments.argumentSet(ENGINE_JD_CORE_V1, new DecompilerCase(
+                "JDCoreV1", ENGINE_JD_CORE_V1, JD_CORE_V1,
+                JDSettings::defaults, JDSettings::lineNumbers, JDSettings::defaults))
+        );
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompile(DecompilerCase decompiler) throws Exception {
+        testDecompile(decompiler.compactFixture(""), decompiler.engineName(),
+            decompiler.defaults().get(), COMPACT_CLASS, COMPACT_ARCHIVE);
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileWithLineNumbers(DecompilerCase decompiler) throws Exception {
+        testDecompile(decompiler.compactFixture("WithLineNumbers"), decompiler.engineName(),
+            decompiler.lineNumbers().get(), COMPACT_CLASS, COMPACT_ARCHIVE);
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileBootInf(DecompilerCase decompiler) throws Exception {
+        testDecompile(decompiler.compactFixture("FromRootLocation"), decompiler.engineName(),
+            decompiler.lineNumbers().get(), "BOOT-INF/classes/" + ROOT_CLASS, "/test-boot-inf-classes.jar");
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileWebInf(DecompilerCase decompiler) throws Exception {
+        testDecompile(decompiler.compactFixture("FromRootLocation"), decompiler.engineName(),
+            decompiler.lineNumbers().get(), "WEB-INF/classes/" + ROOT_CLASS, "/test-web-inf-classes.jar");
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileFromArchive(DecompilerCase decompiler) throws Exception {
+        testDecompileFromArchive(decompiler.compactFixture("WithLineNumbers"), decompiler.decompiler());
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileFromRootLocation(DecompilerCase decompiler) throws Exception {
+        testDecompileFromRootLocation(decompiler.compactFixture("FromRootLocation"), decompiler.decompiler());
+    }
+
+    @ParameterizedTest(name = "{argumentSetName}")
+    @MethodSource("decompilerCases")
+    void testDecompileFromClassPath(DecompilerCase decompiler) throws Exception {
+        testDecompileFromClassPath(decompiler.throwableFixture(), decompiler.engineName(),
+            decompiler.classPathSettings().get());
     }
 
     @Test
-    public void testDecompileCFRBootInf() throws Exception {
-        testDecompile("/TestCompactCFRFromRootLocation.txt", ENGINE_CFR, CFRSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileCFRWebInf() throws Exception {
-        testDecompile("/TestCompactCFRFromRootLocation.txt", ENGINE_CFR, CFRSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileCFRWithLineNumbers() throws Exception {
-        testDecompile("/TestCompactCFRWithLineNumbers.txt", ENGINE_CFR, CFRSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileCFRFromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactCFRWithLineNumbers.txt", CFR);
-    }
-    
-    @Test
-    public void testDecompileCFRFromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactCFRFromRootLocation.txt", CFR);
-    }
-    
-    @Test
-    public void testDecompileCFRFromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableCFR.txt", ENGINE_CFR, CFRSettings.defaults());
-    }
-    
-    @Test
-    public void testDecompileProcyonFromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableProcyon.txt", ENGINE_PROCYON, MapDecompilerSettings.defaults());
-    }
-
-    @Test
-    public void testDecompileProcyon() throws Exception {
-        testDecompile("/TestCompactProcyon.txt", ENGINE_PROCYON, MapDecompilerSettings.defaults(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileProcyonBootInf() throws Exception {
-        testDecompile("/TestCompactProcyonFromRootLocation.txt", ENGINE_PROCYON, MapDecompilerSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileProcyonWebInf() throws Exception {
-        testDecompile("/TestCompactProcyonFromRootLocation.txt", ENGINE_PROCYON, MapDecompilerSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileProcyonWithLineNumbers() throws Exception {
-        testDecompile("/TestCompactProcyonWithLineNumbers.txt", ENGINE_PROCYON, MapDecompilerSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileProcyonFromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactProcyonWithLineNumbers.txt", PROCYON);
-    }
-    
-    @Test
-    public void testDecompileProcyonFromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactProcyonFromRootLocation.txt", PROCYON);
-    }
-
-    @Test
-    public void testDecompileProcyonByteCode() throws Exception {
-        testDecompile("/TestCompactProcyonByteCode.txt", ENGINE_PROCYON, MapDecompilerSettings.byteCodeSettings(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJADXFromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableJADX.txt", ENGINE_JADX, Collections.emptyMap());
-    }
-
-    @Test
-    public void testDecompileJADX() throws Exception {
-        testDecompile("/TestCompactJADX.txt", ENGINE_JADX, MapJadxArgs.defaults(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJADXBootInf() throws Exception {
-        testDecompile("/TestCompactJADXFromRootLocation.txt", ENGINE_JADX, MapJadxArgs.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJADXWebInf() throws Exception {
-        testDecompile("/TestCompactJADXFromRootLocation.txt", ENGINE_JADX, MapJadxArgs.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJADXWithLineNumbers() throws Exception {
-        testDecompile("/TestCompactJADXWithLineNumbers.txt", ENGINE_JADX, MapJadxArgs.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJADXFromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactJADXWithLineNumbers.txt", JADX);
-    }
-    
-    @Test
-    public void testDecompileJADXFromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactJADXFromRootLocation.txt", JADX);
-    }
-
-    @Test
-    public void testDecompileFernflower() throws Exception {
-        testDecompile("/TestCompactFernflower.txt", ENGINE_FERNFLOWER, Collections.emptyMap(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileFernflowerBootInf() throws Exception {
-        testDecompile("/TestCompactFernflowerFromRootLocation.txt", ENGINE_FERNFLOWER, FernflowerSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileFernflowerWebInf() throws Exception {
-        testDecompile("/TestCompactFernflowerFromRootLocation.txt", ENGINE_FERNFLOWER, FernflowerSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileFernflowerFromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableFernflower.txt", ENGINE_FERNFLOWER, Collections.emptyMap());
-    }
-
-    @Test
-    public void testDecompileFernflowerWithLineNumbers() throws Exception {
-        testDecompile("/TestCompactFernflowerWithLineNumbers.txt", ENGINE_FERNFLOWER, FernflowerSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileFernflowerFromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactFernflowerWithLineNumbers.txt", FERNFLOWER);
-    }
-    
-    @Test
-    public void testDecompileFernflowerFromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactFernflowerFromRootLocation.txt", FERNFLOWER);
-    }
-
-    @Test
-    public void testDecompileVineflower() throws Exception {
-        testDecompile("/TestCompactVineflower.txt", ENGINE_VINEFLOWER, Collections.emptyMap(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileVineflowerBootInf() throws Exception {
-        testDecompile("/TestCompactVineflowerFromRootLocation.txt", ENGINE_VINEFLOWER, VineflowerSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileVineflowerWebInf() throws Exception {
-        testDecompile("/TestCompactVineflowerFromRootLocation.txt", ENGINE_VINEFLOWER, VineflowerSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileVineflowerFromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableVineflower.txt", ENGINE_VINEFLOWER, Collections.emptyMap());
-    }
-
-    @Test
-    public void testDecompileVineflowerWithLineNumbers() throws Exception {
-        testDecompile("/TestCompactVineflowerWithLineNumbers.txt", ENGINE_VINEFLOWER, VineflowerSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileVineflowerFromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactVineflowerWithLineNumbers.txt", VINEFLOWER);
-    }
-    
-    @Test
-    public void testDecompileVineflowerFromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactVineflowerFromRootLocation.txt", VINEFLOWER);
-    }
-
-    @Test
-    public void testDecompileJDCoreV0() throws Exception {
-        testDecompile("/TestCompactJDCoreV0.txt", ENGINE_JD_CORE_V0, JDSettings.defaults(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJDCoreV0BootInf() throws Exception {
-        testDecompile("/TestCompactJDCoreV0FromRootLocation.txt", ENGINE_JD_CORE_V0, JDSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJDCoreV0WebInf() throws Exception {
-        testDecompile("/TestCompactJDCoreV0FromRootLocation.txt", ENGINE_JD_CORE_V0, JDSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJDCoreV0FromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableJDCoreV0.txt", ENGINE_JD_CORE_V0, JDSettings.defaults());
-    }
-
-    @Test
-    public void testDecompileJDCoreV0WithLineNumbers() throws Exception {
-        testDecompile("/TestCompactJDCoreV0WithLineNumbers.txt", ENGINE_JD_CORE_V0, JDSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJDCoreV0FromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactJDCoreV0WithLineNumbers.txt", JD_CORE_V0);
-    }
-    
-    @Test
-    public void testDecompileJDCoreV0FromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactJDCoreV0FromRootLocation.txt", JD_CORE_V0);
-    }
-
-    @Test
-    public void testDecompileJDCoreV1() throws Exception {
-        testDecompile("/TestCompactJDCoreV1.txt", ENGINE_JD_CORE_V1, JDSettings.defaults(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-
-    @Test
-    public void testDecompileJDCoreV1BootInf() throws Exception {
-        testDecompile("/TestCompactJDCoreV1FromRootLocation.txt", ENGINE_JD_CORE_V1, JDSettings.lineNumbers(), "BOOT-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-boot-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJDCoreV1WebInf() throws Exception {
-        testDecompile("/TestCompactJDCoreV1FromRootLocation.txt", ENGINE_JD_CORE_V1, JDSettings.lineNumbers(), "WEB-INF/classes/com/heliosdecompiler/transformerapi/TestCompact", "/test-web-inf-classes.jar");
-    }
-    
-    @Test
-    public void testDecompileJDCoreV1FromClassPath() throws Exception {
-        testDecompileFromClassPath("/TestThrowableJDCoreV1.txt", ENGINE_JD_CORE_V1, JDSettings.defaults());
-    }
-
-    @Test
-    public void testDecompileJDCoreV1WithLineNumbers() throws Exception {
-        testDecompile("/TestCompactJDCoreV1WithLineNumbers.txt", ENGINE_JD_CORE_V1, JDSettings.lineNumbers(), "test/TestCompact", "/test-compact-expand-inline.jar");
-    }
-    
-    @Test
-    public void testDecompileJDCoreV1FromArchive() throws Exception {
-        testDecompileFromArchive("/TestCompactJDCoreV1WithLineNumbers.txt", JD_CORE_V1);
-    }
-    
-    @Test
-    public void testDecompileJDCoreV1FromRootLocation() throws Exception {
-        testDecompileFromRootLocation("/TestCompactJDCoreV1FromRootLocation.txt", JD_CORE_V1);
+    void testDecompileProcyonByteCode() throws Exception {
+        testDecompile("/TestCompactProcyonByteCode.txt", ENGINE_PROCYON,
+            MapDecompilerSettings.byteCodeSettings(), COMPACT_CLASS, COMPACT_ARCHIVE);
     }
 
     private void testDecompile(String path, String engineName, Map<String, String> preferences, String internalName, String jarPath)
