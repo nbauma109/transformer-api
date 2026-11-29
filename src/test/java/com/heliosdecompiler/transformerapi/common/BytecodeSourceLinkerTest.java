@@ -6,7 +6,7 @@
 
 package com.heliosdecompiler.transformerapi.common;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,8 +16,8 @@ import java.util.Map;
 import jd.core.DecompilationResult;
 import jd.core.links.ReferenceData;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class BytecodeSourceLinkerTest {
 

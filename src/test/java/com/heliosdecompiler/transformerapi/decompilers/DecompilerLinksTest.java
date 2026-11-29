@@ -14,7 +14,7 @@ import com.heliosdecompiler.transformerapi.decompilers.jadx.MapJadxArgs;
 
 import org.apache.commons.io.IOUtils;
 import org.jd.core.v1.util.ZipLoader;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -27,9 +27,9 @@ import jd.core.links.HyperlinkData;
 import jd.core.links.HyperlinkReferenceData;
 import jd.core.links.ReferenceData;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Regression coverage for hyperlink metadata produced by the supported decompilers.
@@ -203,15 +203,14 @@ public class DecompilerLinksTest {
             int spanStart = hyperlink.getStartPosition();
             int spanEnd = hyperlink.getEndPosition();
             String span = source.substring(spanStart, spanEnd);
-            assertFalse("blank hyperlink span at " + spanStart, span.isBlank());
-            assertTrue("hyperlink should start on an identifier at " + spanStart + ": " + span, Character.isJavaIdentifierStart(span.charAt(0)));
-            assertTrue("hyperlink should end on an identifier at " + spanStart + ": " + span, Character.isJavaIdentifierPart(span.charAt(span.length() - 1)));
+            assertFalse(span.isBlank(), () -> "blank hyperlink span at " + spanStart);
+            assertTrue(Character.isJavaIdentifierStart(span.charAt(0)), () -> "hyperlink should start on an identifier at " + spanStart + ": " + span);
+            assertTrue(Character.isJavaIdentifierPart(span.charAt(span.length() - 1)), () -> "hyperlink should end on an identifier at " + spanStart + ": " + span);
         }
     }
 
     private static void assertReferenceSpan(DecompilationResult result, String source, int start, int end, String typeName, String name, String descriptor, String expectedText) {
         assertTrue(
-            "missing reference span for " + typeName + "." + name,
             result.getHyperlinks().subMap(start, end).values().stream()
                 .filter(HyperlinkReferenceData.class::isInstance)
                 .map(HyperlinkReferenceData.class::cast)
@@ -221,7 +220,8 @@ public class DecompilerLinksTest {
                         && name.equals(reference.getName())
                         && descriptor.equals(reference.getDescriptor())
                         && expectedText.equals(source.substring(hyperlink.getStartPosition(), hyperlink.getEndPosition()));
-                })
+                }),
+            () -> "missing reference span for " + typeName + "." + name
         );
     }
 

@@ -17,7 +17,9 @@ package com.heliosdecompiler.transformerapi.decompilers;
 
 import org.apache.commons.io.IOUtils;
 import org.jd.core.v1.util.ZipLoader;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.heliosdecompiler.transformerapi.StandardTransformers;
 import com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers;
@@ -35,10 +37,10 @@ import java.util.TreeMap;
 
 import jd.core.DecompilationResult;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DecompilerLineNumbersTest {
 
@@ -47,15 +49,11 @@ public class DecompilerLineNumbersTest {
     private static final String CLASS_NAME = "TestCompact.class";
     private static final String INTERNAL_NAME = "test/TestCompact";
 
-    @Test
-    public void testAllDecompilersPopulateLineNumbersWithLineNumberSettings() throws Exception {
-        assertProvidesLineNumbers(Decompilers.CFR.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.FERNFLOWER.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.VINEFLOWER.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.JD_CORE_V0.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.JD_CORE_V1.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.PROCYON.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
-        assertProvidesLineNumbers(Decompilers.JADX.decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER,
+        Decompilers.ENGINE_JD_CORE_V0, Decompilers.ENGINE_JD_CORE_V1, Decompilers.ENGINE_PROCYON, Decompilers.ENGINE_JADX})
+    void testAllDecompilersPopulateLineNumbersWithLineNumberSettings(String engineName) throws Exception {
+        assertProvidesLineNumbers(Decompilers.valueOf(engineName).decompile(ROOT_LOCATION, PACKAGE_NAME, CLASS_NAME));
     }
 
     @Test
