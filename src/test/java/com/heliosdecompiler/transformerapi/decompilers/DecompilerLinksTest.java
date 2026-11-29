@@ -37,27 +37,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class DecompilerLinksTest {
 
     @Test
-    public void testFernflowerProvidesLinks() throws Exception {
+    void testFernflowerProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.FERNFLOWER.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new FernflowerSettings(FernflowerSettings.defaults())));
     }
 
     @Test
-    public void testCfrProvidesLinks() throws Exception {
+    void testCfrProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.CFR.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new CFRSettings(CFRSettings.defaults())));
     }
 
     @Test
-    public void testJadxProvidesLinks() throws Exception {
+    void testJadxProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.JADX.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", new MapJadxArgs(MapJadxArgs.defaults())));
     }
 
     @Test
-    public void testVineflowerProvidesLinks() throws Exception {
+    void testVineflowerProvidesLinks() throws Exception {
         assertProvidesBasicLinks(Decompilers.VINEFLOWER.decompile(loader("/test-compact-expand-inline.jar"), "test/TestCompact", Decompilers.VINEFLOWER.defaultSettings()));
     }
 
     @Test
-    public void testVineflowerKeepsAsmifierLinksOnAsmifierSource() throws Exception {
+    void testVineflowerKeepsAsmifierLinksOnAsmifierSource() throws Exception {
         DecompilationResult result = Decompilers.VINEFLOWER.decompile(asmUtilLoader(), "org/objectweb/asm/util/ASMifier", Decompilers.VINEFLOWER.defaultSettings());
         String source = result.getDecompiledOutput();
         int visitStart = source.indexOf("public void visit(int version");
@@ -73,34 +73,34 @@ public class DecompilerLinksTest {
     }
 
     @Test
-    public void testFernflowerProvidesBeanLinks() throws Exception {
+    void testFernflowerProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.FERNFLOWER.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new FernflowerSettings(FernflowerSettings.defaults())));
     }
 
     @Test
-    public void testCfrProvidesBeanLinks() throws Exception {
+    void testCfrProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.CFR.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new CFRSettings(CFRSettings.defaults())));
     }
 
     @Test
-    public void testJadxProvidesBeanLinks() throws Exception {
+    void testJadxProvidesBeanLinks() throws Exception {
         assertProvidesBeanLinks(Decompilers.JADX.decompile(loader("/test-bean.jar"), "com/heliosdecompiler/transformerapi/TestBean", new MapJadxArgs(MapJadxArgs.defaults())));
     }
 
     @Test
-    public void testFernflowerProvidesCoverageLinks() throws Exception {
+    void testFernflowerProvidesCoverageLinks() throws Exception {
         DecompilationResult result = Decompilers.FERNFLOWER.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
         assertProvidesCoverageLinks(result);
         assertTrue(result.getReferences().stream().anyMatch(DecompilerLinksTest::isSharedFieldReference));
     }
 
     @Test
-    public void testCfrProvidesCoverageLinks() throws Exception {
+    void testCfrProvidesCoverageLinks() throws Exception {
         assertProvidesCoverageLinks(Decompilers.CFR.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class"));
     }
 
     @Test
-    public void testJadxProvidesCoverageLinks() throws Exception {
+    void testJadxProvidesCoverageLinks() throws Exception {
         DecompilationResult result = Decompilers.JADX.decompile("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
         assertProvidesCoverageLinks(result);
         assertTrue(result.getReferences().stream().anyMatch(DecompilerLinksTest::isSharedFieldReference));

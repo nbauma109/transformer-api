@@ -70,7 +70,7 @@ public class StandardTransformersTest {
     private static final String ROOT_CLASS = "com/heliosdecompiler/transformerapi/TestCompact";
 
     @Test
-    public void testValueOf() {
+    void testValueOf() {
         assertEquals(VINEFLOWER, valueOf(""));
         assertEquals(VINEFLOWER, valueOf(ENGINE_VINEFLOWER));
         assertEquals(FERNFLOWER, valueOf(ENGINE_FERNFLOWER));
@@ -83,7 +83,7 @@ public class StandardTransformersTest {
     }
 
     @Test
-    public void testGetDefault() {
+    void testGetDefault() {
         assertEquals(VINEFLOWER, Decompilers.getDefault());
     }
 

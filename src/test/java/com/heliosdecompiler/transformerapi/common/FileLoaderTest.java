@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class FileLoaderTest {
 
     @Test
-    public void testLoadReadsSiblingSuperclassOnDemand() throws Exception {
+    void testLoadReadsSiblingSuperclassOnDemand() throws Exception {
         FileLoader loader = new FileLoader("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
 
         byte[] data = loader.load("com/heliosdecompiler/transformerapi/TestLinkCoverageBase");
@@ -26,7 +26,7 @@ public class FileLoaderTest {
     }
 
     @Test
-    public void testLoadReturnsEmptyArrayForMissingType() throws Exception {
+    void testLoadReturnsEmptyArrayForMissingType() throws Exception {
         FileLoader loader = new FileLoader("target/test-classes", "com/heliosdecompiler/transformerapi", "TestLinkCoverage.class");
 
         assertNull(loader.load("com/heliosdecompiler/transformerapi/DoesNotExist"));

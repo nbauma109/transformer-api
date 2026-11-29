@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class DecompilerTest {
 
     @Test
-    public void testSupportsRealignment() {
+    void testSupportsRealignment() {
         assertTrue(Decompilers.JD_CORE_V0.supportsRealignment());
         assertTrue(Decompilers.JD_CORE_V1.supportsRealignment());
         assertFalse(Decompilers.PROCYON.supportsRealignment());
@@ -40,7 +40,7 @@ public class DecompilerTest {
     }
 
     @Test
-    public void testRealignNativelySupported() {
+    void testRealignNativelySupported() {
         String source = "class A {}";
         Decompiler.RealignResult result = Decompilers.JD_CORE_V1.realign(source);
         assertEquals(RealignStatus.NATIVELY_REALIGNED, result.status());
@@ -49,7 +49,7 @@ public class DecompilerTest {
     }
 
     @Test
-    public void testRealignParsed() {
+    void testRealignParsed() {
         String source = "public class A {\n    int f() {\n        return 1;\n    }\n}\n";
         Decompiler.RealignResult result = Decompilers.CFR.realign(source);
         assertEquals(RealignStatus.PARSED_AND_REALIGNED, result.status());
@@ -58,7 +58,7 @@ public class DecompilerTest {
     }
 
     @Test
-    public void testRealignParseError() {
+    void testRealignParseError() {
         String source = "this is not java {{{";
         Decompiler.RealignResult result = Decompilers.CFR.realign(source);
         assertEquals(RealignStatus.PARSE_ERROR, result.status());
@@ -67,7 +67,7 @@ public class DecompilerTest {
     }
 
     @Test
-    public void testGetDecompilerVersion() {
+    void testGetDecompilerVersion() {
         assertNotNull(Decompilers.PROCYON.getDecompilerVersion());
         assertNotNull(Decompilers.CFR.getDecompilerVersion());
         assertNotNull(Decompilers.JADX.getDecompilerVersion());

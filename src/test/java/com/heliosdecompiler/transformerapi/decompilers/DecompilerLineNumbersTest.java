@@ -57,7 +57,7 @@ public class DecompilerLineNumbersTest {
     }
 
     @Test
-    public void testDecompilersPreserveLineNumbersWithoutExplicitLineNumberSettings() throws Exception {
+    void testDecompilersPreserveLineNumbersWithoutExplicitLineNumberSettings() throws Exception {
         Loader loader = loader("/test-compact-expand-inline.jar");
 
         assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, CFRSettings.defaults(), Decompilers.ENGINE_CFR));
@@ -70,7 +70,7 @@ public class DecompilerLineNumbersTest {
     }
 
     @Test
-    public void testPutLineNumbersIgnoresNullSourceLines() {
+    void testPutLineNumbersIgnoresNullSourceLines() {
         DecompilationResult result = new DecompilationResult();
         TreeMap<Integer, Integer> lineNumbers = new TreeMap<>();
         lineNumbers.put(1, 10);
