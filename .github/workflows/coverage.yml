@@ -225,11 +225,11 @@ jobs:
         git -C sonar-parity-baseline rev-parse HEAD | tee "$RUNNER_TEMP/sonar-parity/local-revision.txt"
         mvn -B -ntp -f sonar-parity-baseline/pom.xml \
           -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-          test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check \
+          test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5:check \
           | tee "$RUNNER_TEMP/sonar-parity/local.log"
         mvn -B -ntp -f sonar-parity-baseline/pom.xml \
           -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-          io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check-tests \
+          io.github.nbauma109:static-analysis-maven-plugin:0.1.5:check-tests \
           | tee "$RUNNER_TEMP/sonar-parity/local-tests.log"
 
     - name: Upload parity inventories
