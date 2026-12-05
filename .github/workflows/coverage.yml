@@ -46,11 +46,14 @@ jobs:
     - name: Build with Maven
       run: mvn -B test jacoco:report --no-transfer-progress
 
+    - name: Name the coverage report
+      shell: bash
+      run: cp "target/site/jacoco/jacoco.xml" "target/site/jacoco/coverage-build-java-${{ matrix.java }}.xml"
     - name: Keep the coverage report
       uses: actions/upload-artifact@v7
       with:
         name: coverage-build-java-${{ matrix.java }}
-        path: target/site/jacoco/jacoco.xml
+        path: target/site/jacoco/coverage-build-java-${{ matrix.java }}.xml
         if-no-files-found: error
         retention-days: 30
         overwrite: true
@@ -68,17 +71,7 @@ jobs:
       with:
         pattern: coverage-*
         path: target/coverage-reports
-    - name: Normalize the single-report download
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        versions="$(yq -r '.jobs.build.strategy.matrix.java[]' .github/workflows/coverage.yml)"
-        if [[ -f target/coverage-reports/jacoco.xml && "$versions" != *$'\n'* ]]; then
-          directory="target/coverage-reports/coverage-build-java-$versions"
-          mkdir -p "$directory"
-          mv target/coverage-reports/jacoco.xml "$directory/jacoco.xml"
-        fi
+        merge-multiple: true
     - name: List coverage reports
       id: reports
       shell: bash
@@ -88,7 +81,7 @@ jobs:
         versions="$(yq -r '.jobs.build.strategy.matrix.java[]' .github/workflows/coverage.yml)"
         test -n "$versions"
         for version in $versions; do
-          report="target/coverage-reports/coverage-build-java-$version/jacoco.xml"
+          report="target/coverage-reports/coverage-build-java-$version.xml"
           if [[ ! -s "$report" ]]; then
             echo "::error::Missing coverage report: $report. Rerun all the jobs."
             exit 1
