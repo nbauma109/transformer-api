@@ -15,7 +15,7 @@
 
 name: Coverage
 
-on: [push, pull_request]
+on: [push, workflow_call, workflow_dispatch]
 
 permissions:
   contents: read
@@ -43,14 +43,74 @@ jobs:
       with:
         distribution: 'zulu'
         java-version: ${{ matrix.java }}
+    - name: Check out pinned static analysis plugin
+      uses: actions/checkout@v7
+      with:
+        repository: nbauma109/static-analysis-maven-plugin
+        ref: 2c1978d56441cf7eb19d76cff82de273626068ae
+        path: static-analysis-plugin
+        persist-credentials: false
+    - name: Install pinned static analysis plugin
+      run: mvn -B -ntp -f static-analysis-plugin/pom.xml -DskipTests -Dgpg.skip=true install
+
     - name: Build with Maven
       run: mvn -B test jacoco:report --no-transfer-progress
 
+    - name: Name the coverage report
+      shell: bash
+      run: cp "target/site/jacoco/jacoco.xml" "target/site/jacoco/coverage-build-java-${{ matrix.java }}.xml"
+    - name: Keep the coverage report
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage-build-java-${{ matrix.java }}
+        path: target/site/jacoco/coverage-build-java-${{ matrix.java }}.xml
+        if-no-files-found: error
+        retention-days: 30
+        overwrite: true
+
+  coverage-report:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Collect coverage reports
+      uses: actions/download-artifact@v8
+      with:
+        pattern: coverage-*
+        path: target/coverage-reports
+        merge-multiple: true
+    - name: List coverage reports
+      id: reports
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        versions="$(yq -r '.jobs.build.strategy.matrix.java[]' .github/workflows/coverage.yml)"
+        test -n "$versions"
+        for version in $versions; do
+          report="target/coverage-reports/coverage-build-java-$version.xml"
+          if [[ ! -s "$report" ]]; then
+            echo "::error::Missing coverage report: $report. Rerun all the jobs."
+            exit 1
+          fi
+        done
+
+        mapfile -t files < <(find target/coverage-reports -type f -name '*.xml' | sort)
+        test "${#files[@]}" -gt 0
+        for report in "${files[@]}"; do
+          test -s "$report"
+        done
+        printf '%s\n' "${files[@]}"
+        (IFS=,; echo "files=${files[*]}") >> "$GITHUB_OUTPUT"
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7
       with:
+        files: ${{ steps.reports.outputs.files }}
+        disable_search: true
         fail_ci_if_error: true
-        files: ./target/site/jacoco/jacoco.xml
         verbose: true
 
   sonar-parity:
@@ -73,6 +133,16 @@ jobs:
         java-version: |
           21
           25
+
+    - name: Check out pinned static analysis plugin
+      uses: actions/checkout@v7
+      with:
+        repository: nbauma109/static-analysis-maven-plugin
+        ref: 2c1978d56441cf7eb19d76cff82de273626068ae
+        path: static-analysis-plugin
+        persist-credentials: false
+    - name: Install pinned static analysis plugin
+      run: mvn -B -ntp -f static-analysis-plugin/pom.xml -DskipTests -Dgpg.skip=true install
 
     - name: Retrieve public SonarCloud inventories
       continue-on-error: true
@@ -155,11 +225,11 @@ jobs:
         git -C sonar-parity-baseline rev-parse HEAD | tee "$RUNNER_TEMP/sonar-parity/local-revision.txt"
         mvn -B -ntp -f sonar-parity-baseline/pom.xml \
           -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-          test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.4:check \
+          test-compile io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check \
           | tee "$RUNNER_TEMP/sonar-parity/local.log"
         mvn -B -ntp -f sonar-parity-baseline/pom.xml \
           -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
-          io.github.nbauma109:static-analysis-maven-plugin:0.1.4:check-tests \
+          io.github.nbauma109:static-analysis-maven-plugin:0.1.5-SNAPSHOT:check-tests \
           | tee "$RUNNER_TEMP/sonar-parity/local-tests.log"
 
     - name: Upload parity inventories
