@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Regression coverage for on-demand class loading from a compiled test output directory.
  */
-public class FileLoaderTest {
+class FileLoaderTest {
 
     @TempDir
     Path temporaryFolder;
