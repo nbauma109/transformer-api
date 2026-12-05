@@ -68,6 +68,17 @@ jobs:
       with:
         pattern: coverage-*
         path: target/coverage-reports
+    - name: Normalize the single-report download
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        versions="$(yq -r '.jobs.build.strategy.matrix.java[]' .github/workflows/coverage.yml)"
+        if [[ -f target/coverage-reports/jacoco.xml && "$versions" != *$'\n'* ]]; then
+          directory="target/coverage-reports/coverage-build-java-$versions"
+          mkdir -p "$directory"
+          mv target/coverage-reports/jacoco.xml "$directory/jacoco.xml"
+        fi
     - name: List coverage reports
       id: reports
       shell: bash
