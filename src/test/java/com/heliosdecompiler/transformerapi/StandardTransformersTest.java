@@ -71,7 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import jd.core.DecompilationResult;
 
-public class StandardTransformersTest {
+class StandardTransformersTest {
 
     private static final String COMPACT_CLASS = "test/TestCompact";
     private static final String COMPACT_ARCHIVE = "/test-compact-expand-inline.jar";

@@ -29,7 +29,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-public class DecompilerLogSupportTest {
+class DecompilerLogSupportTest {
 
     @Test
     void testSeverityMappingAndFernflowerLogging() {

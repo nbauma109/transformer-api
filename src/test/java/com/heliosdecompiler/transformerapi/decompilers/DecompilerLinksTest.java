@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Regression coverage for hyperlink metadata produced by the supported decompilers.
  */
-public class DecompilerLinksTest {
+class DecompilerLinksTest {
 
     @Test
     void testFernflowerProvidesLinks() throws Exception {
