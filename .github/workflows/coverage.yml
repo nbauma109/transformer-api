@@ -149,7 +149,7 @@ jobs:
 
     - name: Resolve from the Google mirror before Maven Central
       shell: bash
-      run: mkdir -p "$HOME/.m2" && cp .github/maven-settings.xml "$HOME/.m2/settings.xml"
+      run: mkdir -p "$HOME/.m2" && cp sonar-parity-baseline/.github/maven-settings.xml "$HOME/.m2/settings.xml"
 
     - name: Check out pinned static analysis plugin
       uses: actions/checkout@v7
