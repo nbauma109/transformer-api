@@ -12,7 +12,7 @@ mvn -B -f audit/pom.xml -Pv1 clean package
 python3 audit/audit.py --jobs 4
 ```
 
-The default corpus contains 100 pinned Maven Central library releases, cached under `audit/target/corpus/`. The defaults use JD-Core v0 **0.8.32** and JD-Core (v1) **1.3.7**. To compare other versions, including snapshots installed locally, rebuild the respective profile with `-Djd.v0.version=...` or `-Djd.v1.version=...` (use `clean` to avoid stale dependency JARs).
+The default corpus contains 100 pinned Maven Central library releases chosen for Java bytecode, cached under `audit/target/corpus/`. The defaults use JD-Core v0 **0.8.32** and JD-Core (v1) **1.3.7**. To compare other versions, including snapshots installed locally, rebuild the respective profile with `-Djd.v0.version=...` or `-Djd.v1.version=...` (use `clean` to avoid stale dependency JARs).
 
 ```sh
 # Alternative corpus, one groupId:artifactId:version per line
@@ -25,7 +25,7 @@ python3 audit/audit.py --jars /path/to/one.jar /path/to/jars --output audit/targ
 python3 audit/audit.py --jars /path/to/one.jar --limit-classes 5 --output audit/target/smoke
 ```
 
-The audit does not execute classes in the corpus. It uses the same base JAR contents and running JDK's platform resources for each decompiler. Third-party dependencies outside the target JAR are deliberately not resolved; unresolved types can influence the output. Base entries of multi-release JARs are audited, not `META-INF/versions/*`. Likely nested classes (a `$` name whose outer class is in the JAR) are normally covered through their outer source; use `--include-nested` to explicitly audit them too. `module-info.class` is excluded. No assumption is made about which engine is correct.
+The audit selects only classes whose original classfile `SourceFile` attribute ends in `.java`. Classes from Kotlin, Scala, Groovy and other languages are excluded even from mixed-language JARs, and missing/unknown source metadata is excluded rather than guessed. This is a conservative metadata heuristic, not proof of the compiler used; Java bytecode without a source attribute is omitted. Excluded source units are listed in `excluded.csv`, not scored or sent to either worker. The audit does not execute classes in the corpus. It uses the same base JAR contents and running JDK's platform resources for each decompiler. Third-party dependencies outside the target JAR are deliberately not resolved; unresolved types can influence the output. Base entries of multi-release JARs are audited, not `META-INF/versions/*`. Likely nested classes (a `$` name whose outer class is in the JAR) are normally covered through their outer source; use `--include-nested` to explicitly audit them too. `module-info.class` is excluded. No assumption is made about which engine is correct.
 
 ## Scoring and results
 
@@ -35,12 +35,13 @@ The 99th percentile is computed for each bytecode-major-version and output-token
 
 Open `audit/target/report/index.html` (or the chosen `--output` directory). It links to:
 
-* `classes.csv`: every class, original JAR and class SHA-256, bytecode major version, score, threshold, both engine statuses and raw source/error paths.
+* `classes.csv`: every selected Java class, its declared source filename, original JAR and class SHA-256, bytecode major version, score, threshold, both engine statuses and raw source/error paths.
+* `excluded.csv`: non-Java and unknown-source units, source filename when available, and exclusion reason.
 * `jars.csv`: aggregate counts and weighted diff percentages, with failures separately counted.
 * `summary.json`: distribution, totals, dependency fingerprints and Java runtime, and input errors.
 * `evidence/`: both raw sources or stack traces, and unified source diffs for outliers and known fallback markers.
 
-The worker JVMs are bounded by `--heap` (default 768m) and `--timeout` (default 300 seconds per engine and JAR). The driver runs at most `--jobs` JVMs concurrently. Successful and failed class outputs are retained under a key derived from the archive, selected classes and complete runtime fingerprint. Rerunning the same command reuses completed classes and retries incomplete ones; delete the corresponding evidence folder to retry recorded errors. Large token sequences over `--max-tokens` (default 100000) are marked unscored. Reports are generated even if individual inputs fail; the process exits nonzero for input errors or an empty corpus.
+The worker JVMs are bounded by `--heap` (default 768m) and `--timeout` (default 300 seconds per engine and JAR). The driver runs at most `--jobs` JVMs concurrently. Successful and failed class outputs are retained under a key derived from the archive, selected classes and complete runtime fingerprint. Rerunning the same command reuses completed classes and retries incomplete ones; use a fresh output directory when migrating from the previous mixed-language audit so old raw evidence is not retained alongside the Java-only report; delete the corresponding evidence folder to retry recorded errors. Large token sequences over `--max-tokens` (default 100000) are marked unscored. Reports are generated even if individual inputs fail; the process exits nonzero for input errors or an empty corpus.
 
 Use the ranked results to inspect both sources against `javap -c -p`, the matching sources JAR or a third decompiler. Confirm a suspected bug by recompiling the source and running targeted or upstream tests; a large score is only a triage signal.
 

@@ -1,9 +1,41 @@
 import random
+import struct
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
 import unittest
-from audit import class_access_flags, diagnostics, difference, percentile, rank, tokens
+from audit import class_access_flags, class_source_file, classes, diagnostics, difference, percentile, rank, tokens
+
+
+def class_with_source(name):
+    # Minimal structurally valid SourceFile fixture; arbitrary constant pool UTF8
+    # strings must not be confused with the class-level attribute.
+    pool = [b'SourceFile', name.encode() if name else b'Fake.java', b'OtherAttribute', b'Sample']
+    data = bytes.fromhex('cafebabe00000034') + struct.pack('>H', len(pool) + 1)
+    data += b''.join(b'\x01' + struct.pack('>H', len(item)) + item for item in pool)
+    # Class header, one interface entry, one field with other attr, zero methods.
+    data += struct.pack('>HHHHHH', 0x21, 4, 4, 1, 4, 1)
+    data += struct.pack('>HHHHHI', 0, 4, 4, 1, 3, 2) + b'xx'
+    data += struct.pack('>H', 0)
+    return data + (struct.pack('>HHIH', 1, 1, 2, 2) if name else struct.pack('>H', 0))
 
 
 class AuditTest(unittest.TestCase):
+    def test_java_source_selection_in_mixed_jar(self):
+        names = {'p/J': 'J.java', 'p/K': 'K.kt', 'p/S': 'S.scala', 'p/G': 'G.groovy', 'p/U': None}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'mixed.jar'
+            with ZipFile(path, 'w') as archive:
+                for name, source in names.items():
+                    archive.writestr(name + '.class', class_with_source(source))
+            excluded = []
+            self.assertEqual([x[0] for x in classes(path, False, excluded)], ['p/J'])
+            self.assertEqual({x['class_name']: x['reason'] for x in excluded},
+                             {'p/K': 'non-java-source', 'p/S': 'non-java-source',
+                              'p/G': 'non-java-source', 'p/U': 'unknown-source'})
+        self.assertIsNone(class_source_file(class_with_source('J.java')[:-1]))
+        self.assertIsNone(class_source_file(class_with_source(None)))
+
     def test_normalization_preserves_literals_and_operators(self):
         a = 'package p; import java.util.Map; class C { String s = "// a /* b */"; int n = 1 + 2; }'
         b = 'package p; /* 10 */ import java.util.List;\nclass C{String s="// a /* b */";int n=1+2;}'

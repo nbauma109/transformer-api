@@ -85,7 +85,7 @@ def fetch(coord, cache):
     return path
 
 
-def classes(jar, include_nested):
+def classes(jar, include_nested, excluded=None):
     with zipfile.ZipFile(jar) as archive:
         names = {n[:-6] for n in archive.namelist() if n.endswith('.class')
                  and not n.startswith('META-INF/') and n.rsplit('/', 1)[-1] != 'module-info.class'}
@@ -97,17 +97,22 @@ def classes(jar, include_nested):
                 if (package + '/' if package else '') + outer in names:
                     continue
             data = archive.read(name + '.class')
-            if len(data) < 8 or data[:4] != b'\xca\xfe\xba\xbe':
+            source = class_source_file(data)
+            if not java_source_file(source):
+                if excluded is not None:
+                    excluded.append(dict(class_name=name, source_file=source or '',
+                                         reason='non-java-source' if source else 'unknown-source'))
                 continue
             yield name, int.from_bytes(data[6:8], 'big'), hashlib.sha256(data).hexdigest()
 
 
-def class_access_flags(data):
-    """Read access_flags after the constant pool, including modern classfile tags."""
+def constant_pool(data):
+    """Return the constant-pool end offset and UTF-8 entries, or None for malformed data."""
     if len(data) < 10 or data[:4] != b'\xca\xfe\xba\xbe':
         return None
     count = int.from_bytes(data[8:10], 'big')
     index, pos = 1, 10
+    utf8 = {}
     sizes = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4,
              12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
     while index < count and pos < len(data):
@@ -116,7 +121,12 @@ def class_access_flags(data):
         if tag == 1:
             if pos + 2 > len(data):
                 return None
-            pos += 2 + int.from_bytes(data[pos:pos+2], 'big')
+            length = int.from_bytes(data[pos:pos+2], 'big')
+            pos += 2
+            if pos + length > len(data):
+                return None
+            utf8[index] = data[pos:pos+length]
+            pos += length
         elif tag in sizes:
             pos += sizes[tag]
             if tag in (5, 6):
@@ -124,7 +134,64 @@ def class_access_flags(data):
         else:
             return None
         index += 1
-    return int.from_bytes(data[pos:pos+2], 'big') if index == count and pos+2 <= len(data) else None
+    return (pos, utf8) if index == count and pos+2 <= len(data) else None
+
+
+def class_access_flags(data):
+    pool = constant_pool(data)
+    return int.from_bytes(data[pool[0]:pool[0]+2], 'big') if pool else None
+
+
+def class_source_file(data):
+    """Read the class-level SourceFile attribute (not a filename guessed from the class name)."""
+    pool = constant_pool(data)
+    if pool is None:
+        return None
+    pos, utf8 = pool
+
+    def read(size):
+        nonlocal pos
+        if pos + size > len(data):
+            raise ValueError('truncated classfile')
+        value = int.from_bytes(data[pos:pos+size], 'big')
+        pos += size
+        return value
+
+    def skip(size):
+        nonlocal pos
+        if pos + size > len(data):
+            raise ValueError('truncated classfile')
+        pos += size
+
+    def skip_attributes():
+        for _ in range(read(2)):
+            skip(2)
+            skip(read(4))
+
+    try:
+        skip(6)  # access_flags, this_class, super_class
+        skip(2 * read(2))  # interfaces
+        for _ in range(2):  # fields, methods
+            for _ in range(read(2)):
+                skip(6)
+                skip_attributes()
+        for _ in range(read(2)):
+            name = utf8.get(read(2))
+            length = read(4)
+            if name == b'SourceFile':
+                if length != 2:
+                    return None
+                filename = utf8.get(read(2))
+                return filename.decode('utf-8', errors='replace') if filename else None
+            skip(length)
+    except ValueError:
+        pass
+    return None
+
+
+def java_source_file(source):
+    # Positive evidence only. Do not silently include stripped or unknown-source classes.
+    return bool(source and source.endswith('.java') and len(source) > len('.java'))
 
 
 def classpath(engine):
@@ -159,9 +226,15 @@ def run_engine(engine, jar, directory, selection, timeout, heap):
             return 'timeout'
 
 
-def scan(label, jar, output, manifest, args):
+def scan(label, jar, output, manifest, args, excluded=None):
     jar_hash = sha(jar)
-    selection = list(classes(jar, args.include_nested))
+    omitted = []
+    selection = list(classes(jar, args.include_nested, omitted))
+    if excluded is not None:
+        excluded.extend(dict(jar=label, **row) for row in omitted)
+    if not selection:
+        print(f'{label}: no confirmed Java source units ({len(omitted)} excluded)', flush=True)
+        return []
     if args.limit_classes:
         selection = selection[:args.limit_classes]
     key = hashlib.sha256(json.dumps([jar_hash, selection, manifest], sort_keys=True).encode()).hexdigest()
@@ -181,11 +254,14 @@ def scan_cached(label, jar, jar_hash, directory, selection, output, args):
         outcomes[engine] = run_engine(engine, jar, directory, selection_file, args.timeout, args.heap)
     rows = []
     with zipfile.ZipFile(jar) as archive:
-        flags = {name: class_access_flags(archive.read(name + '.class')) for name, _, _ in selection}
+        metadata = {}
+        for name, _, _ in selection:
+            data = archive.read(name + '.class')
+            metadata[name] = (class_access_flags(data), class_source_file(data))
     for i, (name, major, digest) in enumerate(selection):
-        access = flags[name]
+        access, source_file = metadata[name]
         kind = 'package-metadata' if name.rsplit('/', 1)[-1] == 'package-info' else ('unknown' if access is None else 'synthetic' if access & 0x1000 else 'code')
-        row = dict(jar=label, jar_sha256=jar_hash, class_name=name, class_sha256=digest, major=major, class_kind=kind)
+        row = dict(jar=label, jar_sha256=jar_hash, class_name=name, class_sha256=digest, major=major, class_kind=kind, source_file=source_file)
         inputs = {}
         for engine in ('v0', 'v1'):
             source = directory / engine / f'{i}.java'
@@ -264,7 +340,7 @@ def rank(rows):
     return scores
 
 
-FIELDS = ['jar', 'class_name', 'class_kind', 'major', 'class_sha256', 'jar_sha256', 'status', 'v0_status', 'v1_status',
+FIELDS = ['jar', 'class_name', 'source_file', 'class_kind', 'major', 'class_sha256', 'jar_sha256', 'status', 'v0_status', 'v1_status',
           'v0_diagnostic', 'v1_diagnostic', 'v0_encoding_warning', 'v1_encoding_warning', 'v0_tokens', 'v1_tokens', 'edits', 'diff_percent', 'baseline', 'threshold', 'outlier', 'duplicate',
           'v0_path', 'v1_path', 'diff_path']
 
@@ -276,7 +352,7 @@ def write_csv(path, rows, fields):
         writer.writerows(rows)
 
 
-def report(rows, errors, output, manifest):
+def report(rows, errors, output, manifest, excluded=()):
     rows.sort(key=lambda r: (r['jar'], r['class_name']))
     scores = rank(rows)
     rows.sort(key=lambda r: (r['status'] == 'compared', not r.get('outlier', False), -r.get('diff_percent', 0)))
@@ -289,6 +365,8 @@ def report(rows, errors, output, manifest):
                             b.read_text(encoding='utf-8').splitlines(keepends=True), 'v0', 'v1')), encoding='utf-8')
         row['diff_path'] = str(path.relative_to(output))
     write_csv(output / 'classes.csv', rows, FIELDS)
+    write_csv(output / 'excluded.csv', sorted(excluded, key=lambda r: (r['jar'], r['class_name'])),
+              ['jar', 'class_name', 'source_file', 'reason'])
     by_jar = {}
     for row in rows:
         by_jar.setdefault(row['jar'], []).append(row)
@@ -304,7 +382,9 @@ def report(rows, errors, output, manifest):
                          weighted_diff=100 * sum(r['edits'] for r in compared) / count if count else None))
     jars.sort(key=lambda r: -(r['weighted_diff'] or 0))
     write_csv(output / 'jars.csv', jars, ['jar', 'classes', 'compared', 'failures', 'outliers', 'v0_diagnostics', 'v1_diagnostics', 'weighted_diff'])
-    summary = dict(jars=len(jars), classes=len(rows), compared=sum(r['status'] == 'compared' for r in rows),
+    summary = dict(jars=len(jars), classes=len(rows),
+                   non_java_source_excluded=sum(r['reason'] == 'non-java-source' for r in excluded),
+                   unknown_source_excluded=sum(r['reason'] == 'unknown-source' for r in excluded), compared=sum(r['status'] == 'compared' for r in rows),
                    unique_code_comparisons=len(scores), package_metadata=sum(r.get('class_kind') == 'package-metadata' for r in rows),
                    synthetic_classes=sum(r.get('class_kind') == 'synthetic' for r in rows),
                    unique_class_hashes=len({r['class_sha256'] for r in rows}),
@@ -327,8 +407,8 @@ def report(rows, errors, output, manifest):
     candidates = [r for r in rows if r.get('outlier') or r.get('v0_diagnostic') or r.get('v1_diagnostic') or r['status'] != 'compared']
     page = ['<!doctype html><meta charset="utf-8"><title>JD differential audit</title>',
             '<style>body{font:15px system-ui;margin:2rem;color:#222}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #ddd}th{position:sticky;top:0;background:#eee}a{color:#1454a0}</style>',
-            '<h1>JD differential audit</h1>', '<p>High divergence is a triage signal, not proof of a bug.</p>',
-            '<p><a href="classes.csv">All classes</a> · <a href="jars.csv">JAR scores</a> · <a href="summary.json">Run metadata</a></p>',
+            '<h1>JD differential audit — Java sources only</h1>', '<p>High divergence is a triage signal, not proof of a bug.</p>',
+            '<p><a href="classes.csv">Java classes</a> · <a href="excluded.csv">Excluded source units</a> · <a href="jars.csv">JAR scores</a> · <a href="summary.json">Run metadata</a></p>',
             '<pre>' + html.escape(json.dumps({k:v for k,v in summary.items() if k != 'runtime'}, indent=2)) + '</pre>',
             '<h2>Outliers, diagnostics and incomplete comparisons</h2><table><thead><tr><th>JAR</th><th>Class</th><th>Status</th><th>Diff %</th><th>v0</th><th>v1</th><th>Raw diff</th></tr></thead><tbody>']
     for r in candidates:
@@ -359,7 +439,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     args.cache.mkdir(parents=True, exist_ok=True)
     manifest = fingerprint()
-    rows, errors, inputs = [], [], {}
+    rows, errors, inputs, excluded = [], [], {}, []
     if args.corpus:
         for line in args.corpus.read_text(encoding='utf-8').splitlines():
             coord = line.strip()
@@ -371,16 +451,20 @@ def main():
     if not inputs:
         parser.error('No input JARs')
     def task(label, path):
-        return scan(label, path if path else fetch(label, args.cache), args.output, manifest, args)
+        omitted = []
+        result = scan(label, path if path else fetch(label, args.cache), args.output, manifest, args, omitted)
+        return result, omitted
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures = {executor.submit(task, label, path): label for label, path in inputs.items()}
         for future in concurrent.futures.as_completed(futures):
             try:
-                rows.extend(future.result())
+                result, omitted = future.result()
+                rows.extend(result)
+                excluded.extend(omitted)
             except Exception as error:
                 errors.append({'jar': futures[future], 'error': str(error)})
                 print(f'{futures[future]}: {error}', flush=True)
-    report(rows, errors, args.output, manifest)
+    report(rows, errors, args.output, manifest, excluded)
     return 1 if errors or not rows else 0
 
 
