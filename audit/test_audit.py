@@ -1,0 +1,54 @@
+import random
+import unittest
+from audit import diagnostics, difference, percentile, rank, tokens
+
+
+class AuditTest(unittest.TestCase):
+    def test_normalization_preserves_literals_and_operators(self):
+        a = 'package p; import java.util.Map; class C { String s = "// a /* b */"; int n = 1 + 2; }'
+        b = 'package p; /* 10 */ import java.util.List;\nclass C{String s="// a /* b */";int n=1+2;}'
+        self.assertEqual(tokens(a), tokens(b))
+        self.assertNotEqual(tokens(a), tokens(b.replace('1+2', '1-2')))
+        self.assertNotEqual(tokens(a), tokens(b.replace('/* b */', '/* c */')))
+        self.assertEqual(tokens('"""\nx // comment\n"""'), ['"""\nx // comment\n"""'])
+        self.assertNotEqual(tokens('a++ + b'), tokens('a + ++b'))
+
+    def test_diagnostics(self):
+        self.assertTrue(diagnostics('  // Byte code:\n', 'v0'))
+        self.assertFalse(diagnostics('String s = "// Byte code:";', 'v0'))
+        self.assertTrue(diagnostics('    assert false : "Decompilation failed at line #148 -> offsets [0]";', 'v1'))
+        self.assertFalse(diagnostics('assert false : "other assertion";', 'v1'))
+
+    def test_distance_matches_reference_and_is_symmetric(self):
+        randomizer = random.Random(42)
+        for _ in range(300):
+            a = randomizer.choices('abcd', k=randomizer.randrange(20))
+            b = randomizer.choices('abcd', k=randomizer.randrange(20))
+            row = [0] * (len(b) + 1)
+            for x in a:
+                previous = row[:]
+                for j, y in enumerate(b, 1):
+                    row[j] = previous[j - 1] + 1 if x == y else max(row[j - 1], previous[j])
+            expected = len(a) + len(b) - 2 * row[-1]
+            self.assertEqual(difference(a, b)[0], expected)
+            self.assertEqual(difference(a, b), difference(b, a))
+        self.assertEqual(difference([], []), (0, 0.0))
+        self.assertEqual(difference(['x'], []), (1, 100.0))
+
+    def test_outliers_and_duplicate_scores(self):
+        rows = [dict(status='compared', class_sha256=str(i), major=52, v0_tokens=100,
+                     v1_tokens=100, edits=2*i, diff_percent=float(i)) for i in range(100)]
+        rows.append(rows[-1].copy())
+        rows.append(dict(status='decompilation_failure'))
+        scores = rank(rows)
+        self.assertEqual(len(scores), 100)
+        self.assertEqual(percentile(scores, .99), 98)
+        self.assertTrue(rows[98]['outlier'])
+        self.assertTrue(rows[99]['outlier'])
+        self.assertTrue(rows[100]['duplicate'])
+        self.assertFalse(rows[100]['outlier'])
+        self.assertFalse(rows[101]['outlier'])
+
+
+if __name__ == '__main__':
+    unittest.main()

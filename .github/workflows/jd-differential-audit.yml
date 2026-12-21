@@ -1,0 +1,45 @@
+name: JD differential audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'audit/**'
+      - '.github/workflows/jd-differential-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: audit/pom.xml
+      - name: Set Maven settings
+        run: mkdir -p "$HOME/.m2" && cp .github/maven-settings.xml "$HOME/.m2/settings.xml"
+      - name: Test scoring
+        working-directory: audit
+        run: python3 -m unittest -v
+      - name: Build isolated workers
+        run: |
+          mvn -B -ntp -f audit/pom.xml -Pv0 clean package
+          mvn -B -ntp -f audit/pom.xml -Pv1 clean package
+      - name: Audit 100 JARs
+        run: python3 audit/audit.py --jobs 2 --timeout 360
+      - name: Upload audit
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jd-differential-audit
+          path: audit/target/report/
+          if-no-files-found: warn
+          retention-days: 14
