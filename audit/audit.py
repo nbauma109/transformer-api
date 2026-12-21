@@ -195,25 +195,38 @@ def size_bucket(row):
 def rank(rows):
     unique = {}
     groups = {}
+    size_groups = {}
     for row in rows:
         if row['status'] != 'compared':
+            continue
+        # Package metadata is reported, but annotations in package-info are not executable code.
+        if row['class_name'].rsplit('/', 1)[-1] == 'package-info':
+            row['baseline'] = 'package-metadata'
             continue
         # Keep distinct output scores for identical top-level bytes when nested/context bytes differ.
         key = (row['class_sha256'], row['v0_tokens'], row['v1_tokens'], row['edits'])
         row['duplicate'] = key in unique
         if not row['duplicate']:
             unique[key] = row
-            groups.setdefault((row['major'], size_bucket(row)), []).append(row['diff_percent'])
+            size = size_bucket(row)
+            groups.setdefault((row['major'], size), []).append(row['diff_percent'])
+            size_groups.setdefault(size, []).append(row['diff_percent'])
     scores = [r['diff_percent'] for r in unique.values()]
     for row in rows:
-        if row['status'] != 'compared':
+        if row['status'] != 'compared' or row.get('baseline') == 'package-metadata':
             row['outlier'] = False
             continue
-        group = groups[(row['major'], size_bucket(row))]
-        baseline = group if len(group) >= 100 else scores
+        size = size_bucket(row)
+        group = groups[(row['major'], size)]
+        if len(group) >= 100:
+            baseline, label = group, 'major+size'
+        elif len(size_groups[size]) >= 100:
+            baseline, label = size_groups[size], 'size'
+        else:
+            baseline, label = scores, 'global'
         threshold = percentile(baseline, .99)
         row['threshold'] = threshold
-        row['baseline'] = 'major+size' if len(group) >= 100 else 'global'
+        row['baseline'] = label
         row['outlier'] = not row['duplicate'] and row['diff_percent'] >= threshold and row['diff_percent'] > 0
     return scores
 
@@ -259,7 +272,8 @@ def report(rows, errors, output, manifest):
     jars.sort(key=lambda r: -(r['weighted_diff'] or 0))
     write_csv(output / 'jars.csv', jars, ['jar', 'classes', 'compared', 'failures', 'outliers', 'v0_diagnostics', 'v1_diagnostics', 'weighted_diff'])
     summary = dict(jars=len(jars), classes=len(rows), compared=sum(r['status'] == 'compared' for r in rows),
-                   unique_comparisons=len(scores), unique_class_hashes=len({r['class_sha256'] for r in rows}),
+                   unique_code_comparisons=len(scores), package_metadata=sum(r.get('baseline') == 'package-metadata' for r in rows),
+                   unique_class_hashes=len({r['class_sha256'] for r in rows}),
                    failures=sum(r['status'] == 'decompilation_failure' for r in rows),
                    unscored=sum(r['status'] not in ('compared', 'decompilation_failure') for r in rows),
                    median=statistics.median(scores) if scores else None, p95=percentile(scores, .95),

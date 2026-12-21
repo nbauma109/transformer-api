@@ -36,10 +36,11 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(difference(['x'], []), (1, 100.0))
 
     def test_outliers_and_duplicate_scores(self):
-        rows = [dict(status='compared', class_sha256=str(i), major=52, v0_tokens=100,
+        rows = [dict(status='compared', class_name='C'+str(i), class_sha256=str(i), major=52, v0_tokens=100,
                      v1_tokens=100, edits=2*i, diff_percent=float(i)) for i in range(100)]
         rows.append(rows[-1].copy())
         rows.append(dict(status='decompilation_failure'))
+        rows.append(dict(status='compared', class_name='p/package-info', diff_percent=100.0))
         scores = rank(rows)
         self.assertEqual(len(scores), 100)
         self.assertEqual(percentile(scores, .99), 98)
@@ -48,6 +49,8 @@ class AuditTest(unittest.TestCase):
         self.assertTrue(rows[100]['duplicate'])
         self.assertFalse(rows[100]['outlier'])
         self.assertFalse(rows[101]['outlier'])
+        self.assertFalse(rows[102]['outlier'])
+        self.assertEqual(rows[102]['baseline'], 'package-metadata')
 
 
 if __name__ == '__main__':
