@@ -168,6 +168,7 @@ def scan_cached(label, jar, jar_hash, directory, selection, output, args):
                 raw = source.read_text(encoding='utf-8')
                 inputs[engine] = tokens(raw)
                 row[engine + '_diagnostic'] = diagnostics(raw, engine)
+                row[engine + '_encoding_warning'] = source.with_suffix('.encoding-warning').exists()
         if len(inputs) == 2 and all(inputs.values()):
             a, b = inputs.values()
             row.update(v0_tokens=len(a), v1_tokens=len(b))
@@ -232,7 +233,7 @@ def rank(rows):
 
 
 FIELDS = ['jar', 'class_name', 'major', 'class_sha256', 'jar_sha256', 'status', 'v0_status', 'v1_status',
-          'v0_diagnostic', 'v1_diagnostic', 'v0_tokens', 'v1_tokens', 'edits', 'diff_percent', 'baseline', 'threshold', 'outlier', 'duplicate',
+          'v0_diagnostic', 'v1_diagnostic', 'v0_encoding_warning', 'v1_encoding_warning', 'v0_tokens', 'v1_tokens', 'edits', 'diff_percent', 'baseline', 'threshold', 'outlier', 'duplicate',
           'v0_path', 'v1_path', 'diff_path']
 
 
@@ -280,6 +281,8 @@ def report(rows, errors, output, manifest):
                    p99=percentile(scores, .99), outliers=sum(r.get('outlier', False) for r in rows),
                    v0_diagnostics=sum(r.get('v0_diagnostic', False) for r in rows),
                    v1_diagnostics=sum(r.get('v1_diagnostic', False) for r in rows),
+                   v0_encoding_warnings=sum(r.get('v0_encoding_warning', False) for r in rows),
+                   v1_encoding_warnings=sum(r.get('v1_encoding_warning', False) for r in rows),
                    input_errors=errors, runtime=manifest)
     (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     # Escape arbitrary class names and errors before embedding in HTML.

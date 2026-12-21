@@ -7,6 +7,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 import org.jd.core.v1.api.loader.Loader;
@@ -14,6 +15,23 @@ import org.jd.core.v1.api.loader.Loader;
 /** Runs one engine sequentially against one archive, without loading its classes. */
 public final class Worker {
     private Worker() {}
+
+    /** Java string output can contain isolated UTF-16 surrogates, which UTF-8 cannot encode. */
+    static String escapeUnpairedSurrogates(String text) {
+        StringBuilder safe = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (Character.isHighSurrogate(ch) && i + 1 < text.length()
+                    && Character.isLowSurrogate(text.charAt(i + 1))) {
+                safe.append(ch).append(text.charAt(++i));
+            } else if (Character.isSurrogate(ch)) {
+                safe.append(String.format(Locale.ROOT, "\\u%04x", (int) ch));
+            } else {
+                safe.append(ch);
+            }
+        }
+        return safe.toString();
+    }
 
     public static void main(String[] args) throws Exception {
         Engine engine = (Engine) Class.forName("audit." + args[0]).getConstructor().newInstance();
@@ -42,16 +60,24 @@ public final class Worker {
                 Path source = output.resolve(i + ".java");
                 Path error = output.resolve(i + ".error");
                 if (Files.exists(source) || Files.exists(error)) continue;
+                String text;
                 try {
-                    String text = engine.decompile(loader, names.get(i));
+                    text = engine.decompile(loader, names.get(i));
                     if (text == null || text.isBlank()) throw new IOException("Empty decompiler output");
-                    Files.writeString(source.resolveSibling(i + ".tmp"), text);
-                    Files.move(source.resolveSibling(i + ".tmp"), source);
                 } catch (Exception | LinkageError | StackOverflowError | AssertionError ex) {
                     StringWriter trace = new StringWriter();
                     ex.printStackTrace(new PrintWriter(trace));
-                    Files.writeString(error, trace.toString());
+                    Files.writeString(error, escapeUnpairedSurrogates(trace.toString()));
+                    continue;
                 }
+                // Keep output I/O errors distinct from exceptions thrown by the engine.
+                String safe = escapeUnpairedSurrogates(text);
+                if (!safe.equals(text)) {
+                    Files.writeString(source.resolveSibling(i + ".encoding-warning"),
+                            "Unpaired UTF-16 surrogate escaped for UTF-8 evidence storage.\n");
+                }
+                Files.writeString(source.resolveSibling(i + ".tmp"), safe);
+                Files.move(source.resolveSibling(i + ".tmp"), source);
             }
         }
     }
