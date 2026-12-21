@@ -1,6 +1,6 @@
 import random
 import unittest
-from audit import diagnostics, difference, percentile, rank, tokens
+from audit import class_access_flags, diagnostics, difference, percentile, rank, tokens
 
 
 class AuditTest(unittest.TestCase):
@@ -12,6 +12,13 @@ class AuditTest(unittest.TestCase):
         self.assertNotEqual(tokens(a), tokens(b.replace('/* b */', '/* c */')))
         self.assertEqual(tokens('"""\nx // comment\n"""'), ['"""\nx // comment\n"""'])
         self.assertNotEqual(tokens('a++ + b'), tokens('a + ++b'))
+
+    def test_classfile_flags(self):
+        # Header, constant_pool_count=3, one CONSTANT_Long (two slots), flags.
+        prefix = bytes.fromhex('cafebabe000000340003050000000000000000')
+        self.assertEqual(class_access_flags(prefix + bytes.fromhex('1030')), 0x1030)
+        self.assertIsNone(class_access_flags(prefix[:11]))
+        self.assertIsNone(class_access_flags(b'bad'))
 
     def test_diagnostics(self):
         self.assertTrue(diagnostics('  // Byte code:\n', 'v0'))
@@ -41,6 +48,7 @@ class AuditTest(unittest.TestCase):
         rows.append(rows[-1].copy())
         rows.append(dict(status='decompilation_failure'))
         rows.append(dict(status='compared', class_name='p/package-info', diff_percent=100.0))
+        rows.append(dict(status='compared', class_name='p/Synthetic', class_kind='synthetic', diff_percent=100.0))
         scores = rank(rows)
         self.assertEqual(len(scores), 100)
         self.assertEqual(percentile(scores, .99), 98)
@@ -51,6 +59,8 @@ class AuditTest(unittest.TestCase):
         self.assertFalse(rows[101]['outlier'])
         self.assertFalse(rows[102]['outlier'])
         self.assertEqual(rows[102]['baseline'], 'package-metadata')
+        self.assertFalse(rows[103]['outlier'])
+        self.assertEqual(rows[103]['baseline'], 'synthetic')
 
 
 if __name__ == '__main__':

@@ -102,6 +102,31 @@ def classes(jar, include_nested):
             yield name, int.from_bytes(data[6:8], 'big'), hashlib.sha256(data).hexdigest()
 
 
+def class_access_flags(data):
+    """Read access_flags after the constant pool, including modern classfile tags."""
+    if len(data) < 10 or data[:4] != b'\xca\xfe\xba\xbe':
+        return None
+    count = int.from_bytes(data[8:10], 'big')
+    index, pos = 1, 10
+    sizes = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4,
+             12: 4, 15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2}
+    while index < count and pos < len(data):
+        tag = data[pos]
+        pos += 1
+        if tag == 1:
+            if pos + 2 > len(data):
+                return None
+            pos += 2 + int.from_bytes(data[pos:pos+2], 'big')
+        elif tag in sizes:
+            pos += sizes[tag]
+            if tag in (5, 6):
+                index += 1
+        else:
+            return None
+        index += 1
+    return int.from_bytes(data[pos:pos+2], 'big') if index == count and pos+2 <= len(data) else None
+
+
 def classpath(engine):
     directory = ROOT / 'target' / engine
     jars = sorted((directory / 'dependency').glob('*.jar'))
@@ -155,8 +180,12 @@ def scan_cached(label, jar, jar_hash, directory, selection, output, args):
     for engine in ('v0', 'v1'):
         outcomes[engine] = run_engine(engine, jar, directory, selection_file, args.timeout, args.heap)
     rows = []
+    with zipfile.ZipFile(jar) as archive:
+        flags = {name: class_access_flags(archive.read(name + '.class')) for name, _, _ in selection}
     for i, (name, major, digest) in enumerate(selection):
-        row = dict(jar=label, jar_sha256=jar_hash, class_name=name, class_sha256=digest, major=major)
+        access = flags[name]
+        kind = 'package-metadata' if name.rsplit('/', 1)[-1] == 'package-info' else ('unknown' if access is None else 'synthetic' if access & 0x1000 else 'code')
+        row = dict(jar=label, jar_sha256=jar_hash, class_name=name, class_sha256=digest, major=major, class_kind=kind)
         inputs = {}
         for engine in ('v0', 'v1'):
             source = directory / engine / f'{i}.java'
@@ -200,11 +229,12 @@ def rank(rows):
     for row in rows:
         if row['status'] != 'compared':
             continue
-        # Package metadata is reported, but annotations in package-info are not executable code.
-        if row['class_name'].rsplit('/', 1)[-1] == 'package-info':
-            row['baseline'] = 'package-metadata'
+        # Package metadata and compiler-generated synthetic classes are reported but do not
+        # distort the executable source baseline (one engine may intentionally omit them).
+        kind = row.get('class_kind', 'package-metadata' if row['class_name'].rsplit('/', 1)[-1] == 'package-info' else 'code')
+        if kind in ('package-metadata', 'synthetic'):
+            row['baseline'] = kind
             continue
-        # Keep distinct output scores for identical top-level bytes when nested/context bytes differ.
         key = (row['class_sha256'], row['v0_tokens'], row['v1_tokens'], row['edits'])
         row['duplicate'] = key in unique
         if not row['duplicate']:
@@ -213,26 +243,28 @@ def rank(rows):
             groups.setdefault((row['major'], size), []).append(row['diff_percent'])
             size_groups.setdefault(size, []).append(row['diff_percent'])
     scores = [r['diff_percent'] for r in unique.values()]
+    group_thresholds = {key: percentile(values, .99) for key, values in groups.items() if len(values) >= 100}
+    size_thresholds = {key: percentile(values, .99) for key, values in size_groups.items() if len(values) >= 100}
+    global_threshold = percentile(scores, .99)
     for row in rows:
-        if row['status'] != 'compared' or row.get('baseline') == 'package-metadata':
+        if row['status'] != 'compared' or row.get('baseline') in ('package-metadata', 'synthetic'):
             row['outlier'] = False
             continue
         size = size_bucket(row)
-        group = groups[(row['major'], size)]
-        if len(group) >= 100:
-            baseline, label = group, 'major+size'
-        elif len(size_groups[size]) >= 100:
-            baseline, label = size_groups[size], 'size'
+        group_key = (row['major'], size)
+        if group_key in group_thresholds:
+            threshold, label = group_thresholds[group_key], 'major+size'
+        elif size in size_thresholds:
+            threshold, label = size_thresholds[size], 'size'
         else:
-            baseline, label = scores, 'global'
-        threshold = percentile(baseline, .99)
+            threshold, label = global_threshold, 'global'
         row['threshold'] = threshold
         row['baseline'] = label
         row['outlier'] = not row['duplicate'] and row['diff_percent'] >= threshold and row['diff_percent'] > 0
     return scores
 
 
-FIELDS = ['jar', 'class_name', 'major', 'class_sha256', 'jar_sha256', 'status', 'v0_status', 'v1_status',
+FIELDS = ['jar', 'class_name', 'class_kind', 'major', 'class_sha256', 'jar_sha256', 'status', 'v0_status', 'v1_status',
           'v0_diagnostic', 'v1_diagnostic', 'v0_encoding_warning', 'v1_encoding_warning', 'v0_tokens', 'v1_tokens', 'edits', 'diff_percent', 'baseline', 'threshold', 'outlier', 'duplicate',
           'v0_path', 'v1_path', 'diff_path']
 
@@ -273,7 +305,8 @@ def report(rows, errors, output, manifest):
     jars.sort(key=lambda r: -(r['weighted_diff'] or 0))
     write_csv(output / 'jars.csv', jars, ['jar', 'classes', 'compared', 'failures', 'outliers', 'v0_diagnostics', 'v1_diagnostics', 'weighted_diff'])
     summary = dict(jars=len(jars), classes=len(rows), compared=sum(r['status'] == 'compared' for r in rows),
-                   unique_code_comparisons=len(scores), package_metadata=sum(r.get('baseline') == 'package-metadata' for r in rows),
+                   unique_code_comparisons=len(scores), package_metadata=sum(r.get('class_kind') == 'package-metadata' for r in rows),
+                   synthetic_classes=sum(r.get('class_kind') == 'synthetic' for r in rows),
                    unique_class_hashes=len({r['class_sha256'] for r in rows}),
                    failures=sum(r['status'] == 'decompilation_failure' for r in rows),
                    unscored=sum(r['status'] not in ('compared', 'decompilation_failure') for r in rows),
