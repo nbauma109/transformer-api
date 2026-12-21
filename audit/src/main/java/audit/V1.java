@@ -11,7 +11,7 @@ public final class V1 implements Engine {
     public String decompile(Loader loader, String name) throws Exception {
         return new ClassFilePrinter().buildDecompiledOutput(Map.of(
                 Preferences.WRITE_LINE_NUMBERS, "false", Preferences.WRITE_METADATA, "false",
-                Preferences.REALIGN_LINE_NUMBERS, "false"), loader, name + ".class",
+                Preferences.REALIGN_LINE_NUMBERS, "true"), loader, name + ".class",
                 new ClassFileToJavaSourceDecompiler());
     }
 }
