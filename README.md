@@ -127,3 +127,7 @@ Provides a comprehensive multi-decompiler toolkit and MCP server for Java, enabl
   * [jd-mcp-duo](https://github.com/agelovito/jd-mcp-duo)
 
 A multi-decompiler MCP server and CLI toolkit for Java, supporting JD-Core v0 & v1, CFR, Procyon, Fernflower, Vineflower & JADX.
+
+## JD differential audit
+
+The optional [headless audit tool](audit/README.md) compares JD-Core v0 and JD-Core v1 across Java-source class units in a pinned corpus of 100 Maven Central JARs (or local JARs), ranks unusual token differences and preserves raw sources and failures for investigation.
