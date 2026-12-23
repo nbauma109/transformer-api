@@ -56,7 +56,7 @@ public class CFRDecompiler extends Decompiler.AbstractDecompiler implements Deco
         driver.analyse(Arrays.asList(entryPath));
         String resultCode = sink.getGeneratedSource();
         Map<Integer, Integer> lineMapping = sink.getLineMapping();
-        if (options.getOption(OptionsImpl.TRACK_BYTECODE_LOC) && !lineMapping.isEmpty()) {
+        if (Boolean.TRUE.equals(options.getOption(OptionsImpl.TRACK_BYTECODE_LOC)) && !lineMapping.isEmpty()) {
             resultCode = addLineNumber(resultCode, lineMapping);
         }
         DecompilationResult decompilationResult = new DecompilationResult();

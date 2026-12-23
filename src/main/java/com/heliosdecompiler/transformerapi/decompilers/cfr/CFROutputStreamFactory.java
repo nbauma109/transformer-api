@@ -45,21 +45,24 @@ public class CFROutputStreamFactory implements OutputSinkFactory {
                 return;
             }
             if (sinkType == SinkType.LINENUMBER) {
-                LineNumberMapping mapping = (LineNumberMapping) sinkable;
-                Map<Integer, Integer> classFileMappings = mapping.getClassFileMappings();
-                Map<Integer, Integer> mappings = mapping.getMappings();
-                if (classFileMappings != null && mappings != null) {
-                    for (Entry<Integer, Integer> entry : mappings.entrySet()) {
-                        Integer srcLineNumber = classFileMappings.get(entry.getKey());
-                        if (srcLineNumber != null && srcLineNumber > 0) {
-                            lineMapping.put(entry.getValue(), srcLineNumber);
-                        }
-                    }
-                }
+                recordLineNumberMapping((LineNumberMapping) sinkable);
                 return;
             }
             sb.append(sinkable);
         };
+    }
+
+    private void recordLineNumberMapping(LineNumberMapping mapping) {
+        Map<Integer, Integer> classFileMappings = mapping.getClassFileMappings();
+        Map<Integer, Integer> mappings = mapping.getMappings();
+        if (classFileMappings != null && mappings != null) {
+            for (Entry<Integer, Integer> entry : mappings.entrySet()) {
+                Integer srcLineNumber = classFileMappings.get(entry.getKey());
+                if (srcLineNumber != null && srcLineNumber > 0) {
+                    lineMapping.put(entry.getValue(), srcLineNumber);
+                }
+            }
+        }
     }
 
     public String getGeneratedSource() {
