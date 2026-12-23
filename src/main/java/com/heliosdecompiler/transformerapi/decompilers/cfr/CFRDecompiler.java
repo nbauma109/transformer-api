@@ -56,16 +56,12 @@ public class CFRDecompiler extends Decompiler.AbstractDecompiler implements Deco
         driver.analyse(Arrays.asList(entryPath));
         String resultCode = sink.getGeneratedSource();
         Map<Integer, Integer> lineMapping = sink.getLineMapping();
-        if (options.optionIsSet(OptionsImpl.TRACK_BYTECODE_LOC) && !lineMapping.isEmpty()) {
+        if (Boolean.TRUE.equals(options.getOption(OptionsImpl.TRACK_BYTECODE_LOC)) && !lineMapping.isEmpty()) {
             resultCode = addLineNumber(resultCode, lineMapping);
         }
         DecompilationResult decompilationResult = new DecompilationResult();
         decompilationResult.setDecompiledOutput(resultCode);
-        if (!lineMapping.isEmpty()) {
-            putLineNumbers(decompilationResult, lineMapping);
-        } else {
-            putIdentityLineNumbers(decompilationResult, resultCode);
-        }
+        putLineNumbers(decompilationResult, lineMapping);
         // CFR emits text only, so link metadata is reconstructed from the source after decompilation.
         BytecodeSourceLinker.link(decompilationResult, resultCode, classStruct.fullClassName(), classStruct.importantData());
         time = stopWatch.getTime();
@@ -91,7 +87,7 @@ public class CFRDecompiler extends Decompiler.AbstractDecompiler implements Deco
             while (sc.hasNextLine()) {
                 String line = sc.nextLine();
                 Integer srcLineNumber = lineMapping.get(index + 1);
-                if (srcLineNumber != null) {
+                if (srcLineNumber != null && srcLineNumber > 0) {
                     sb.append(String.format(formatStr, srcLineNumber));
                 } else {
                     sb.append(emptyStr);

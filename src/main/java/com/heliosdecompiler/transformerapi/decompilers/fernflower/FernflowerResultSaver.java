@@ -27,6 +27,10 @@ public class FernflowerResultSaver extends AbstractResultSaver implements IResul
         super(result);
     }
 
+    public FernflowerResultSaver(jd.core.DecompilationResult result, String targetClass) {
+        super(result, targetClass);
+    }
+
     @Override
     public void saveClassFile(String path, String qualifiedName, String entryName, String content, int[] mapping) {
         saveClassFile(qualifiedName, content, mapping);

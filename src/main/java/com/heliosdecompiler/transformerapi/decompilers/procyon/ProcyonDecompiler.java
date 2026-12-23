@@ -81,9 +81,6 @@ public class ProcyonDecompiler extends Decompiler.AbstractDecompiler implements 
         List<LineNumberPosition> lineNumberPositions = typeDecompilationResults.getLineNumberPositions();
         putLineNumberPositions(result, lineNumberPositions);
         result.setDecompiledOutput(formatOutput(options, stringwriter.toString(), lineNumberPositions));
-        if (Utils.isEmpty(lineNumberPositions)) {
-            putIdentityLineNumbers(result, result.getDecompiledOutput());
-        }
         time = stopWatch.getTime();
         return result;
     }
@@ -134,6 +131,9 @@ public class ProcyonDecompiler extends Decompiler.AbstractDecompiler implements 
         for (LineNumberPosition lineNumberPosition : lineNumberPositions) {
             int emittedLine = lineNumberPosition.getEmittedLine();
             int originalLine = lineNumberPosition.getOriginalLine();
+            if (emittedLine <= 0 || originalLine <= 0) {
+                continue;
+            }
             result.putLineNumber(emittedLine, originalLine);
             if (originalLine > maxLineNumber) {
                 maxLineNumber = originalLine;
