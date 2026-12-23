@@ -33,10 +33,7 @@ public class MapJadxArgs extends JadxArgs implements SettingsApplicable  {
     );
 
     public MapJadxArgs(Map<String, String> settings) throws IllegalAccessException, IllegalArgumentException, InvocationTargetException {
-        // Preserve debugging metadata by default; inserting visible comments is a separate option.
-        Map<String, String> effectiveSettings = new HashMap<>(settings);
-        effectiveSettings.putIfAbsent("DebugInfo", "true");
-        applySettings(effectiveSettings);
+        applySettings(settings);
     }
 
     public static Map<String, String> defaults() {

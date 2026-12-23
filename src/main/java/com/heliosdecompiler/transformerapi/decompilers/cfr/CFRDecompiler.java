@@ -28,7 +28,6 @@ import com.heliosdecompiler.transformerapi.decompilers.Decompiler;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Scanner;
 import jd.core.DecompilationResult;
@@ -48,11 +47,7 @@ public class CFRDecompiler extends Decompiler.AbstractDecompiler implements Deco
         ClassStruct classStruct = readClassAndInnerClasses(loader, internalName);
         CFROutputStreamFactory sink = new CFROutputStreamFactory();
         String entryPath = internalName + ".class";
-        // Tracking is needed for metadata even if the caller does not want visible comments.
-        boolean showLineNumbers = Boolean.parseBoolean(settings.getSettings().get("trackbytecodeloc"));
-        Map<String, String> trackingSettings = new HashMap<>(settings.getSettings());
-        trackingSettings.put("trackbytecodeloc", "true");
-        OptionsImpl options = new OptionsImpl(trackingSettings);
+        OptionsImpl options = new OptionsImpl(settings.getSettings());
         CfrDriver driver = new CfrDriver.Builder()
             .withBuiltOptions(options)
             .withClassFileSource(new CFRDataSource(loader, loader.load(internalName), entryPath, options))
@@ -61,7 +56,7 @@ public class CFRDecompiler extends Decompiler.AbstractDecompiler implements Deco
         driver.analyse(Arrays.asList(entryPath));
         String resultCode = sink.getGeneratedSource();
         Map<Integer, Integer> lineMapping = sink.getLineMapping();
-        if (showLineNumbers && lineMapping.values().stream().anyMatch(line -> line != null && line > 0)) {
+        if (options.getOption(OptionsImpl.TRACK_BYTECODE_LOC) && !lineMapping.isEmpty()) {
             resultCode = addLineNumber(resultCode, lineMapping);
         }
         DecompilationResult decompilationResult = new DecompilationResult();

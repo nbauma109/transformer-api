@@ -28,8 +28,6 @@ import com.heliosdecompiler.transformerapi.common.Loader;
 import com.heliosdecompiler.transformerapi.decompilers.Decompiler;
 
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
 import jd.core.DecompilationResult;
 
@@ -49,10 +47,7 @@ public class VineflowerDecompiler extends Decompiler.AbstractDecompiler implemen
         ClassStruct classStruct = readClassAndInnerClasses(loader, internalName);
         if (!classStruct.importantData().isEmpty()) {
             VineflowerResultSaver saver = new VineflowerResultSaver(decompilationResult, classStruct.fullClassName());
-            // Bytecode source mapping does not require dumping original line numbers into the source.
-            Map<String, Object> mappingSettings = new HashMap<>(settings.getSettings());
-            mappingSettings.put(IFernflowerPreferences.BYTECODE_SOURCE_MAPPING, "1");
-            Fernflower baseDecompiler = new Fernflower(saver, mappingSettings, new VineflowerLogger());
+            Fernflower baseDecompiler = new Fernflower(saver, settings.getSettings(), new VineflowerLogger());
             if (!"1".equals(settings.getSettings().getOrDefault(IFernflowerPreferences.DUMP_ORIGINAL_LINES, "0"))) {
                 TextTokenVisitor.addVisitor(next -> new VineflowerTokenConsumer(decompilationResult, classStruct.fullClassName(), next));
             }

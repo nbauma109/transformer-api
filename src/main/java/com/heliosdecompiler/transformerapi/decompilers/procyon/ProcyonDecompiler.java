@@ -131,6 +131,9 @@ public class ProcyonDecompiler extends Decompiler.AbstractDecompiler implements 
         for (LineNumberPosition lineNumberPosition : lineNumberPositions) {
             int emittedLine = lineNumberPosition.getEmittedLine();
             int originalLine = lineNumberPosition.getOriginalLine();
+            if (emittedLine <= 0 || originalLine <= 0) {
+                continue;
+            }
             result.putLineNumber(emittedLine, originalLine);
             if (originalLine > maxLineNumber) {
                 maxLineNumber = originalLine;

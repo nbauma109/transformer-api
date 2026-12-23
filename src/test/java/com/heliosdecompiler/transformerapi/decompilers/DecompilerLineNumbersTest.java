@@ -101,7 +101,7 @@ class DecompilerLineNumbersTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER,
             Decompilers.ENGINE_JD_CORE_V0, Decompilers.ENGINE_JD_CORE_V1, Decompilers.ENGINE_PROCYON, Decompilers.ENGINE_JADX})
-    void testRealSourceMappingsWithAndWithoutVisibleComments(String engine) throws Exception {
+    void testRealSourceMappingsRespectCallerSettings(String engine) throws Exception {
         for (boolean show : List.of(false, true)) {
             Map<String, String> settings = new HashMap<>(switch (engine) {
                 case Decompilers.ENGINE_CFR -> show ? CFRSettings.lineNumbers() : CFRSettings.defaults();
@@ -113,8 +113,14 @@ class DecompilerLineNumbersTest {
             });
             Map<String, String> before = Map.copyOf(settings);
             DecompilationResult result = StandardTransformers.decompile(mappingLoader(mappingClass), MAPPING_CLASS, settings, engine);
-            assertMappedStatement(result, 9, ".equals(", engine + " comments=" + show);
-            assertMappedStatement(result, 17, ".hashCode()", engine + " comments=" + show);
+            boolean needsMetadata = List.of(Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER,
+                    Decompilers.ENGINE_VINEFLOWER, Decompilers.ENGINE_JADX).contains(engine);
+            if (show || !needsMetadata) {
+                assertMappedStatement(result, 9, ".equals(", engine + " comments=" + show);
+                assertMappedStatement(result, 17, ".hashCode()", engine + " comments=" + show);
+            } else {
+                assertTrue(result.getLineNumbers().isEmpty(), engine);
+            }
             assertEquals(before, settings, "caller preferences must not be changed");
             if (!show && Decompilers.ENGINE_CFR.equals(engine)) {
                 assertFalse(result.getDecompiledOutput().contains("/*  9 */"));
@@ -126,7 +132,15 @@ class DecompilerLineNumbersTest {
     @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER,
             Decompilers.ENGINE_JD_CORE_V0, Decompilers.ENGINE_JD_CORE_V1, Decompilers.ENGINE_PROCYON, Decompilers.ENGINE_JADX})
     void testStrippedBytecodeDoesNotInventSourceLocations(String engine) throws Exception {
-        DecompilationResult result = StandardTransformers.decompile(mappingLoader(strippedClass), MAPPING_CLASS, Map.of(), engine);
+        Map<String, String> settings = switch (engine) {
+            case Decompilers.ENGINE_CFR -> CFRSettings.lineNumbers();
+            case Decompilers.ENGINE_FERNFLOWER -> FernflowerSettings.lineNumbers();
+            case Decompilers.ENGINE_VINEFLOWER -> VineflowerSettings.lineNumbers();
+            case Decompilers.ENGINE_PROCYON -> MapDecompilerSettings.defaults();
+            case Decompilers.ENGINE_JADX -> MapJadxArgs.lineNumbers();
+            default -> JDSettings.lineNumbers();
+        };
+        DecompilationResult result = StandardTransformers.decompile(mappingLoader(strippedClass), MAPPING_CLASS, settings, engine);
         assertNotNull(result.getDecompiledOutput());
         assertTrue(result.getLineNumbers().values().stream().noneMatch(line -> line > 0),
                 () -> engine + ": " + result.getLineNumbers());
@@ -146,6 +160,29 @@ class DecompilerLineNumbersTest {
                         .anyMatch(entry -> entry.getValue() == original && entry.getKey() > 0
                                 && entry.getKey() <= rows.size() && rows.get(entry.getKey() - 1).contains(statement)),
                 () -> context + ": " + result.getLineNumbers() + "\n" + result.getDecompiledOutput());
+    }
+
+    @Test
+    void testCfrHonorsExplicitlyDisabledTracking() throws Exception {
+        DecompilationResult result = StandardTransformers.decompile(mappingLoader(mappingClass), MAPPING_CLASS,
+                Map.of("trackbytecodeloc", "false"), Decompilers.ENGINE_CFR);
+        assertTrue(result.getLineNumbers().isEmpty());
+        assertFalse(result.getDecompiledOutput().contains("/*  9 */"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER, Decompilers.ENGINE_JADX})
+    void testMetadataWithoutVisibleLineComments(String engine) throws Exception {
+        Map<String, String> settings = switch (engine) {
+            case Decompilers.ENGINE_FERNFLOWER -> Map.of(org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences.BYTECODE_SOURCE_MAPPING, "1");
+            case Decompilers.ENGINE_VINEFLOWER -> Map.of(org.vineflower.java.decompiler.main.extern.IFernflowerPreferences.BYTECODE_SOURCE_MAPPING, "1");
+            default -> Map.of("DebugInfo", "true");
+        };
+        DecompilationResult result = StandardTransformers.decompile(mappingLoader(mappingClass), MAPPING_CLASS, settings, engine);
+        assertMappedStatement(result, 9, ".equals(", engine);
+        assertMappedStatement(result, 17, ".hashCode()", engine);
+        assertFalse(result.getDecompiledOutput().contains("/* 9 */"));
+        assertFalse(result.getDecompiledOutput().contains("// 9"));
     }
 
     @Test
@@ -186,13 +223,13 @@ class DecompilerLineNumbersTest {
     void testDecompilersPreserveLineNumbersWithoutExplicitLineNumberSettings() throws Exception {
         Loader loader = loader("/test-compact-expand-inline.jar");
 
-        assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, CFRSettings.defaults(), Decompilers.ENGINE_CFR));
-        assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, FernflowerSettings.defaults(), Decompilers.ENGINE_FERNFLOWER));
-        assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, VineflowerSettings.defaults(), Decompilers.ENGINE_VINEFLOWER));
+        assertTrue(StandardTransformers.decompile(loader, INTERNAL_NAME, CFRSettings.defaults(), Decompilers.ENGINE_CFR).getLineNumbers().isEmpty());
+        assertTrue(StandardTransformers.decompile(loader, INTERNAL_NAME, FernflowerSettings.defaults(), Decompilers.ENGINE_FERNFLOWER).getLineNumbers().isEmpty());
+        assertTrue(StandardTransformers.decompile(loader, INTERNAL_NAME, VineflowerSettings.defaults(), Decompilers.ENGINE_VINEFLOWER).getLineNumbers().isEmpty());
         assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, JDSettings.defaults(), Decompilers.ENGINE_JD_CORE_V0));
         assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, JDSettings.defaults(), Decompilers.ENGINE_JD_CORE_V1));
         assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, MapDecompilerSettings.defaults(), Decompilers.ENGINE_PROCYON));
-        assertProvidesLineNumbers(StandardTransformers.decompile(loader, INTERNAL_NAME, MapJadxArgs.defaults(), Decompilers.ENGINE_JADX));
+        assertTrue(StandardTransformers.decompile(loader, INTERNAL_NAME, MapJadxArgs.defaults(), Decompilers.ENGINE_JADX).getLineNumbers().isEmpty());
     }
 
     @Test
@@ -202,11 +239,15 @@ class DecompilerLineNumbersTest {
         lineNumbers.put(1, 10);
         lineNumbers.put(2, null);
         lineNumbers.put(3, 30);
+        lineNumbers.put(0, 40);
+        lineNumbers.put(4, -1);
 
         TestDecompiler.putLineNumbers(result, lineNumbers);
 
         assertEquals(Integer.valueOf(10), result.getLineNumbers().get(1));
         assertFalse(result.getLineNumbers().containsKey(2));
+        assertFalse(result.getLineNumbers().containsKey(0));
+        assertFalse(result.getLineNumbers().containsKey(4));
         assertEquals(Integer.valueOf(30), result.getLineNumbers().get(3));
         assertEquals(30, result.getMaxLineNumber());
     }
