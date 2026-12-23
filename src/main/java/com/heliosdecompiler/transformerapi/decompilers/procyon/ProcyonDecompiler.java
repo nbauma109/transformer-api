@@ -81,9 +81,6 @@ public class ProcyonDecompiler extends Decompiler.AbstractDecompiler implements 
         List<LineNumberPosition> lineNumberPositions = typeDecompilationResults.getLineNumberPositions();
         putLineNumberPositions(result, lineNumberPositions);
         result.setDecompiledOutput(formatOutput(options, stringwriter.toString(), lineNumberPositions));
-        if (Utils.isEmpty(lineNumberPositions)) {
-            putIdentityLineNumbers(result, result.getDecompiledOutput());
-        }
         time = stopWatch.getTime();
         return result;
     }

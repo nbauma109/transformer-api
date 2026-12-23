@@ -29,12 +29,18 @@ public abstract class AbstractResultSaver {
     private static final String UNEXPECTED = "Unexpected";
 
     private final DecompilationResult result;
+    private final String targetClass;
     private boolean lineNumbers;
 
     private final Map<String, String> results = new HashMap<>();
 
     protected AbstractResultSaver(DecompilationResult result) {
+        this(result, null);
+    }
+
+    protected AbstractResultSaver(DecompilationResult result, String targetClass) {
         this.result = result;
+        this.targetClass = targetClass;
     }
 
     public Map<String, String> getResults() {
@@ -56,12 +62,15 @@ public abstract class AbstractResultSaver {
     }
 
     public void saveClassFile(String qualifiedName, String content, int[] mapping) {
-        if (mapping != null) {
-            lineNumbers = true;
+        if (mapping != null && (targetClass == null || targetClass.equals(qualifiedName))) {
             int maxLineNumber = 0;
             for (int i = 0; i < mapping.length; i += 2) {
                 int line = mapping[i + 1];
                 int actualLine = mapping[i];
+                if (line <= 0 || actualLine <= 0) {
+                    continue;
+                }
+                lineNumbers = true;
                 result.putLineNumber(line, actualLine);
                 if (actualLine > maxLineNumber) {
                     maxLineNumber = actualLine;

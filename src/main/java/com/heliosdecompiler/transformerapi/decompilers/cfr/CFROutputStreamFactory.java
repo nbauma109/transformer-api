@@ -51,7 +51,9 @@ public class CFROutputStreamFactory implements OutputSinkFactory {
                 if (classFileMappings != null && mappings != null) {
                     for (Entry<Integer, Integer> entry : mappings.entrySet()) {
                         Integer srcLineNumber = classFileMappings.get(entry.getKey());
-                        lineMapping.put(entry.getValue(), srcLineNumber);
+                        if (srcLineNumber != null && srcLineNumber > 0) {
+                            lineMapping.put(entry.getValue(), srcLineNumber);
+                        }
                     }
                 }
                 return;

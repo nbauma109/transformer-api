@@ -2,91 +2,11 @@ package test;
 
 /* JADX INFO: loaded from: test/TestCompact */
 public abstract class TestCompact {
+    public abstract void log(String str);
 
-    /* JADX INFO: loaded from: test/TestCompact$Inner1 */
-    class Inner1 {
-        public Inner1() {
-            TestCompact.this.log("Inner1 constructor");
-        }
-
-        public void method1(boolean z) {
-            TestCompact.this.log("Inner1.method1 start");
-            while (z) {
-                TestCompact.this.log("Inner1.method1 while");
-            }
-            TestCompact.this.log("Inner1.method1 end");
-        }
-
-        public void method2(boolean z) {
-            TestCompact.this.log("Inner1.method2 start");
-            do {
-                TestCompact.this.log("Inner1.method2 do while");
-            } while (z);
-            TestCompact.this.log("Inner1.method2 end");
-        }
-    }
-
-    /* JADX INFO: loaded from: test/TestCompact$Inner3 */
-    class Inner3 {
-        public Inner3() {
-            TestCompact.this.log("Inner3 constructor");
-        }
-
-        public void method1() {
-            new Thread(new Runnable() { // from class: test.TestCompact.Inner3.1
-                public void run() {
-                    TestCompact.this.log("Inner3.method1");
-                }
-            }).start();
-        }
-
-        public void method2() {
-            new Thread(() -> {
-                TestCompact.this.log("Inner3.method2a");
-                TestCompact.this.log("Inner3.method2b");
-            }).start();
-        }
-
-        public void method3() {
-            new Thread(() -> {
-                TestCompact.this.log("Inner3.method3");
-            }).start();
-        }
-    }
-
-    /* JADX INFO: loaded from: test/TestCompact$Inner4 */
-    class Inner4 {
-        public Inner4() {
-            TestCompact.this.log("Inner4 constructor");
-        }
-
-        public void method1() {
-            TestCompact.this.log("Inner4.method1");
-        }
-
-        public void method2() {
-            TestCompact.this.log("Inner4.method2");
-        }
-
-        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
-        public boolean equals(Object obj) throws UnsupportedOperationException {
-            throw new UnsupportedOperationException("equals");
-        }
-
-        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
-        public int hashCode() throws UnsupportedOperationException {
-            throw new UnsupportedOperationException("hashCode");
-        }
-
-        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
-        public String toString() throws UnsupportedOperationException {
-            throw new UnsupportedOperationException("toString");
-        }
-    }
-
-    public void method1(boolean z) {
+    public void method1(boolean flag) {
         log("Test.method1 start");
-        if (z) {
+        if (flag) {
             log("Test.method1 if");
         } else {
             log("Test.method1 else");
@@ -111,9 +31,32 @@ public abstract class TestCompact {
         }
     }
 
-    public void method3(int[] iArr) {
+    /* JADX INFO: loaded from: test/TestCompact$Inner1 */
+    class Inner1 {
+        public Inner1() {
+            TestCompact.this.log("Inner1 constructor");
+        }
+
+        public void method1(boolean flag) {
+            TestCompact.this.log("Inner1.method1 start");
+            while (flag) {
+                TestCompact.this.log("Inner1.method1 while");
+            }
+            TestCompact.this.log("Inner1.method1 end");
+        }
+
+        public void method2(boolean flag) {
+            TestCompact.this.log("Inner1.method2 start");
+            do {
+                TestCompact.this.log("Inner1.method2 do while");
+            } while (flag);
+            TestCompact.this.log("Inner1.method2 end");
+        }
+    }
+
+    public void method3(int[] arr) {
         log("Test.method3 start");
-        for (int i = 0; i < iArr.length; i++) {
+        for (int i = 0; i < arr.length; i++) {
             log("Test.method3 for");
         }
         log("Test.method3 end");
@@ -161,7 +104,66 @@ public abstract class TestCompact {
             default:
                 throw new IllegalArgumentException();
         }
-        return "return:" + str;
+        String s = str;
+        return "return:" + s;
+    }
+
+    /* JADX INFO: loaded from: test/TestCompact$Inner3 */
+    class Inner3 {
+        public Inner3() {
+            TestCompact.this.log("Inner3 constructor");
+        }
+
+        public void method1() {
+            new Thread(new Runnable() { // from class: test.TestCompact.Inner3.1
+                public void run() {
+                    TestCompact.this.log("Inner3.method1");
+                }
+            }).start();
+        }
+
+        public void method2() {
+            new Thread(() -> {
+                TestCompact.this.log("Inner3.method2a");
+                TestCompact.this.log("Inner3.method2b");
+            }).start();
+        }
+
+        public void method3() {
+            new Thread(() -> {
+                TestCompact.this.log("Inner3.method3");
+            }).start();
+        }
+    }
+
+    /* JADX INFO: loaded from: test/TestCompact$Inner4 */
+    class Inner4 {
+        public Inner4() {
+            TestCompact.this.log("Inner4 constructor");
+        }
+
+        public void method1() {
+            TestCompact.this.log("Inner4.method1");
+        }
+
+        public void method2() {
+            TestCompact.this.log("Inner4.method2");
+        }
+
+        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
+        public boolean equals(Object o) throws UnsupportedOperationException {
+            throw new UnsupportedOperationException("equals");
+        }
+
+        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
+        public int hashCode() throws UnsupportedOperationException {
+            throw new UnsupportedOperationException("hashCode");
+        }
+
+        /* JADX INFO: Thrown type has an unknown type hierarchy: java.lang.UnsupportedOperationException */
+        public String toString() throws UnsupportedOperationException {
+            throw new UnsupportedOperationException("toString");
+        }
     }
 
     public void method5() {
@@ -171,6 +173,4 @@ public abstract class TestCompact {
     public void method6() {
         log("Test.method6");
     }
-
-    public abstract void log(String str);
 }

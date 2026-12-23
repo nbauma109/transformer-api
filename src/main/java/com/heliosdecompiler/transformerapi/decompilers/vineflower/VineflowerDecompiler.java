@@ -28,6 +28,8 @@ import com.heliosdecompiler.transformerapi.common.Loader;
 import com.heliosdecompiler.transformerapi.decompilers.Decompiler;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 import jd.core.DecompilationResult;
 
@@ -46,8 +48,11 @@ public class VineflowerDecompiler extends Decompiler.AbstractDecompiler implemen
         DecompilationResult decompilationResult = new DecompilationResult();
         ClassStruct classStruct = readClassAndInnerClasses(loader, internalName);
         if (!classStruct.importantData().isEmpty()) {
-            VineflowerResultSaver saver = new VineflowerResultSaver(decompilationResult);
-            Fernflower baseDecompiler = new Fernflower(saver, settings.getSettings(), new VineflowerLogger());
+            VineflowerResultSaver saver = new VineflowerResultSaver(decompilationResult, classStruct.fullClassName());
+            // Bytecode source mapping does not require dumping original line numbers into the source.
+            Map<String, Object> mappingSettings = new HashMap<>(settings.getSettings());
+            mappingSettings.put(IFernflowerPreferences.BYTECODE_SOURCE_MAPPING, "1");
+            Fernflower baseDecompiler = new Fernflower(saver, mappingSettings, new VineflowerLogger());
             if (!"1".equals(settings.getSettings().getOrDefault(IFernflowerPreferences.DUMP_ORIGINAL_LINES, "0"))) {
                 TextTokenVisitor.addVisitor(next -> new VineflowerTokenConsumer(decompilationResult, classStruct.fullClassName(), next));
             }
@@ -63,9 +68,6 @@ public class VineflowerDecompiler extends Decompiler.AbstractDecompiler implemen
             String key = classStruct.fullClassName();
             String decompiledOutput = saver.getResults().get(key);
             decompilationResult.setDecompiledOutput(decompiledOutput);
-            if (!saver.hasLineRemapping()) {
-                putIdentityLineNumbers(decompilationResult, decompiledOutput);
-            }
         }
         time = stopWatch.getTime();
         return decompilationResult;

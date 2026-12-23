@@ -18,6 +18,8 @@ package com.heliosdecompiler.transformerapi.decompilers;
 import org.apache.commons.io.IOUtils;
 import org.jd.core.v1.util.ZipLoader;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -35,6 +37,11 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.classfile.ClassFile;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.tools.ToolProvider;
 import java.util.TreeMap;
 
 import jd.core.DecompilationResult;
@@ -50,6 +57,117 @@ class DecompilerLineNumbersTest {
     private static final String PACKAGE_NAME = "com/heliosdecompiler/transformerapi";
     private static final String CLASS_NAME = "TestCompact.class";
     private static final String INTERNAL_NAME = "test/TestCompact";
+
+    private static final String MAPPING_CLASS = "test/LineMapping";
+    private static final String MAPPING_SOURCE = """
+            package test;
+
+            public class LineMapping {
+
+
+
+
+                public static boolean broken(String password) {
+                    return password.equals(password);
+                }
+
+
+
+
+
+                public static int badHash(String value) {
+                    return Math.abs(value.hashCode()) % 3;
+                }
+            }
+            """;
+
+    @TempDir
+    static Path fixtureDirectory;
+    private static byte[] mappingClass;
+    private static byte[] strippedClass;
+
+    @BeforeAll
+    static void compileMappingFixture() throws Exception {
+        Path source = fixtureDirectory.resolve("LineMapping.java");
+        Files.writeString(source, MAPPING_SOURCE);
+        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
+                "--release", "8", "-g", "-d", fixtureDirectory.toString(), source.toString()));
+        mappingClass = Files.readAllBytes(fixtureDirectory.resolve(MAPPING_CLASS + ".class"));
+        org.objectweb.asm.ClassWriter writer = new org.objectweb.asm.ClassWriter(0);
+        new org.objectweb.asm.ClassReader(mappingClass).accept(writer, org.objectweb.asm.ClassReader.SKIP_DEBUG);
+        strippedClass = writer.toByteArray();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER,
+            Decompilers.ENGINE_JD_CORE_V0, Decompilers.ENGINE_JD_CORE_V1, Decompilers.ENGINE_PROCYON, Decompilers.ENGINE_JADX})
+    void testRealSourceMappingsWithAndWithoutVisibleComments(String engine) throws Exception {
+        for (boolean show : List.of(false, true)) {
+            Map<String, String> settings = new HashMap<>(switch (engine) {
+                case Decompilers.ENGINE_CFR -> show ? CFRSettings.lineNumbers() : CFRSettings.defaults();
+                case Decompilers.ENGINE_FERNFLOWER -> show ? FernflowerSettings.lineNumbers() : FernflowerSettings.defaults();
+                case Decompilers.ENGINE_VINEFLOWER -> show ? VineflowerSettings.lineNumbers() : VineflowerSettings.defaults();
+                case Decompilers.ENGINE_PROCYON -> show ? MapDecompilerSettings.lineNumbers() : MapDecompilerSettings.defaults();
+                case Decompilers.ENGINE_JADX -> show ? MapJadxArgs.lineNumbers() : MapJadxArgs.defaults();
+                default -> show ? JDSettings.lineNumbers() : JDSettings.defaults();
+            });
+            Map<String, String> before = Map.copyOf(settings);
+            DecompilationResult result = StandardTransformers.decompile(mappingLoader(mappingClass), MAPPING_CLASS, settings, engine);
+            assertMappedStatement(result, 9, ".equals(", engine + " comments=" + show);
+            assertMappedStatement(result, 17, ".hashCode()", engine + " comments=" + show);
+            assertEquals(before, settings, "caller preferences must not be changed");
+            if (!show && Decompilers.ENGINE_CFR.equals(engine)) {
+                assertFalse(result.getDecompiledOutput().contains("/*  9 */"));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_FERNFLOWER, Decompilers.ENGINE_VINEFLOWER,
+            Decompilers.ENGINE_JD_CORE_V0, Decompilers.ENGINE_JD_CORE_V1, Decompilers.ENGINE_PROCYON, Decompilers.ENGINE_JADX})
+    void testStrippedBytecodeDoesNotInventSourceLocations(String engine) throws Exception {
+        DecompilationResult result = StandardTransformers.decompile(mappingLoader(strippedClass), MAPPING_CLASS, Map.of(), engine);
+        assertNotNull(result.getDecompiledOutput());
+        assertTrue(result.getLineNumbers().values().stream().noneMatch(line -> line > 0),
+                () -> engine + ": " + result.getLineNumbers());
+    }
+
+    private static Loader mappingLoader(byte[] bytes) {
+        return new Loader(DecompilerLineNumbersTest::isMappingClass, name -> isMappingClass(name) ? bytes : null);
+    }
+
+    private static boolean isMappingClass(String name) {
+        return MAPPING_CLASS.equals(name) || (MAPPING_CLASS + ".class").equals(name);
+    }
+
+    private static void assertMappedStatement(DecompilationResult result, int original, String statement, String context) {
+        List<String> rows = result.getDecompiledOutput().lines().toList();
+        assertTrue(result.getLineNumbers().entrySet().stream()
+                        .anyMatch(entry -> entry.getValue() == original && entry.getKey() > 0
+                                && entry.getKey() <= rows.size() && rows.get(entry.getKey() - 1).contains(statement)),
+                () -> context + ": " + result.getLineNumbers() + "\n" + result.getDecompiledOutput());
+    }
+
+    @Test
+    void testJadxHonorsExplicitlyDisabledDebugInfo() throws Exception {
+        DecompilationResult result = StandardTransformers.decompile(mappingLoader(mappingClass), MAPPING_CLASS,
+                Map.of("DebugInfo", "false"), Decompilers.ENGINE_JADX);
+        assertTrue(result.getLineNumbers().isEmpty());
+    }
+
+    @Test
+    void testResultSaverKeepsOnlyTheRequestedClassMapping() {
+        for (boolean vineflower : List.of(false, true)) {
+            DecompilationResult result = new DecompilationResult();
+            com.heliosdecompiler.transformerapi.common.AbstractResultSaver saver = vineflower
+                    ? new com.heliosdecompiler.transformerapi.decompilers.vineflower.VineflowerResultSaver(result, MAPPING_CLASS)
+                    : new com.heliosdecompiler.transformerapi.decompilers.fernflower.FernflowerResultSaver(result, MAPPING_CLASS);
+            saver.saveClassFile(MAPPING_CLASS, "target", new int[] {9, 2, 17, 5});
+            saver.saveClassFile("test/Parent", "parent", new int[] {199, 2, 200, 8});
+            assertEquals(Map.of(2, 9, 5, 17), result.getLineNumbers());
+            assertEquals(17, result.getMaxLineNumber());
+        }
+    }
 
     @Test
     void testLiveFixtureIsCompiledForJava25() throws Exception {

@@ -21,6 +21,7 @@ import org.apache.commons.lang3.time.StopWatch;
 import org.jetbrains.java.decompiler.main.DecompilerContext;
 import org.jetbrains.java.decompiler.main.Fernflower;
 import org.jetbrains.java.decompiler.main.extern.IBytecodeProvider;
+import org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences;
 import org.jetbrains.java.decompiler.struct.StructContext;
 
 import com.heliosdecompiler.transformerapi.common.BytecodeSourceLinker;
@@ -29,6 +30,7 @@ import com.heliosdecompiler.transformerapi.decompilers.Decompiler;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 
 import jd.core.DecompilationResult;
@@ -49,8 +51,11 @@ public class FernflowerDecompiler extends Decompiler.AbstractDecompiler implemen
         ClassStruct classStruct = readClassAndInnerClasses(loader, internalName);
         if (!classStruct.importantData().isEmpty()) {
             IBytecodeProvider provider = new FernflowerBytecodeProvider(classStruct.importantData());
-            FernflowerResultSaver saver = new FernflowerResultSaver(decompilationResult);
-            Fernflower baseDecompiler = new Fernflower(provider, saver, settings.getSettings(), new FernflowerLogger());
+            FernflowerResultSaver saver = new FernflowerResultSaver(decompilationResult, classStruct.fullClassName());
+            // Bytecode source mapping does not require dumping original line numbers into the source.
+            Map<String, Object> mappingSettings = new HashMap<>(settings.getSettings());
+            mappingSettings.put(IFernflowerPreferences.BYTECODE_SOURCE_MAPPING, "1");
+            Fernflower baseDecompiler = new Fernflower(provider, saver, mappingSettings, new FernflowerLogger());
             StructContext context;
             try {
                 context = DecompilerContext.getStructContext();
@@ -66,9 +71,6 @@ public class FernflowerDecompiler extends Decompiler.AbstractDecompiler implemen
             String key = classStruct.fullClassName();
             String source = saver.getResults().get(key);
             decompilationResult.setDecompiledOutput(source);
-            if (!saver.hasLineRemapping()) {
-                putIdentityLineNumbers(decompilationResult, source);
-            }
             // Fernflower does not expose token callbacks, so links are synthesized from source and bytecode.
             BytecodeSourceLinker.link(decompilationResult, source, key, classStruct.importantData());
         }

@@ -64,7 +64,9 @@ public interface Decompiler<S> {
      * @param loader       The loader implementation used to load the class
      * @param internalName The internal name of the class to decompile
      * @param settings     The settings to use with this decompiler
-     * @return The decompilation result
+     * @return The decompilation result. Positive entries in its line-number map
+     *         associate one-based decompiled lines with original source lines.
+     *         Missing source information is not replaced with editor line numbers.
      * @throws IOException
      */
     DecompilationResult decompile(Loader loader, String internalName, S settings) throws IOException;
@@ -247,7 +249,7 @@ public interface Decompiler<S> {
             for (Map.Entry<Integer, Integer> entry : lineNumbers.entrySet()) {
                 Integer lineNumber = entry.getKey();
                 Integer sourceLineNumber = entry.getValue();
-                if (lineNumber == null || sourceLineNumber == null) {
+                if (lineNumber == null || lineNumber <= 0 || sourceLineNumber == null || sourceLineNumber <= 0) {
                     continue;
                 }
                 result.putLineNumber(lineNumber, sourceLineNumber);
@@ -260,14 +262,5 @@ public interface Decompiler<S> {
             }
         }
 
-        protected static void putIdentityLineNumbers(DecompilationResult result, String source) {
-            if (StringUtils.isNotBlank(source)) {
-                int lineCount = source.split("\\R", -1).length;
-                result.setMaxLineNumber(lineCount);
-                for (int i = 1; i <= lineCount; i++) {
-                    result.putLineNumber(i, i);
-                }
-            }
-        }
     }
 }
