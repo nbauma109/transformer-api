@@ -26,23 +26,34 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.heliosdecompiler.transformerapi.StandardTransformers;
 import com.heliosdecompiler.transformerapi.StandardTransformers.Decompilers;
 import com.heliosdecompiler.transformerapi.common.Loader;
+import org.benf.cfr.reader.api.OutputSinkFactory.SinkClass;
+import org.benf.cfr.reader.api.OutputSinkFactory.SinkType;
+import org.benf.cfr.reader.api.SinkReturns.LineNumberMapping;
+import com.strobel.decompiler.languages.LineNumberPosition;
+import com.heliosdecompiler.transformerapi.decompilers.cfr.CFRDecompiler;
+import com.heliosdecompiler.transformerapi.decompilers.cfr.CFROutputStreamFactory;
 import com.heliosdecompiler.transformerapi.decompilers.cfr.CFRSettings;
+import com.heliosdecompiler.transformerapi.decompilers.fernflower.FernflowerResultSaver;
 import com.heliosdecompiler.transformerapi.decompilers.fernflower.FernflowerSettings;
 import com.heliosdecompiler.transformerapi.decompilers.jadx.MapJadxArgs;
 import com.heliosdecompiler.transformerapi.decompilers.jd.JDSettings;
 import com.heliosdecompiler.transformerapi.decompilers.procyon.MapDecompilerSettings;
+import com.heliosdecompiler.transformerapi.decompilers.procyon.ProcyonDecompiler;
+import com.heliosdecompiler.transformerapi.decompilers.vineflower.VineflowerResultSaver;
 import com.heliosdecompiler.transformerapi.decompilers.vineflower.VineflowerSettings;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.classfile.ClassFile;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.tools.ToolProvider;
+import java.util.NavigableMap;
 import java.util.TreeMap;
+import javax.tools.ToolProvider;
 
 import jd.core.DecompilationResult;
 
@@ -235,21 +246,120 @@ class DecompilerLineNumbersTest {
     @Test
     void testPutLineNumbersIgnoresNullSourceLines() {
         DecompilationResult result = new DecompilationResult();
-        TreeMap<Integer, Integer> lineNumbers = new TreeMap<>();
+        Map<Integer, Integer> lineNumbers = new HashMap<>();
         lineNumbers.put(1, 10);
         lineNumbers.put(2, null);
         lineNumbers.put(3, 30);
         lineNumbers.put(0, 40);
+        lineNumbers.put(null, 50);
         lineNumbers.put(4, -1);
 
         TestDecompiler.putLineNumbers(result, lineNumbers);
 
-        assertEquals(Integer.valueOf(10), result.getLineNumbers().get(1));
-        assertFalse(result.getLineNumbers().containsKey(2));
-        assertFalse(result.getLineNumbers().containsKey(0));
-        assertFalse(result.getLineNumbers().containsKey(4));
-        assertEquals(Integer.valueOf(30), result.getLineNumbers().get(3));
+        assertEquals(Map.of(1, 10, 3, 30), result.getLineNumbers());
         assertEquals(30, result.getMaxLineNumber());
+    }
+
+    @Test
+    void testResultSaverIgnoresNullAndInvalidMappingsAndSupportsUnfilteredConstructor() {
+        DecompilationResult result = new DecompilationResult();
+        FernflowerResultSaver saver = new FernflowerResultSaver(result);
+        saver.saveClassFile("any/Class", "src", null);
+        assertFalse(saver.hasLineRemapping());
+        assertTrue(result.getLineNumbers().isEmpty());
+
+        saver.saveClassFile("any/Class", "src", new int[] {0, 1, 2, 0, -1, 3, 4, -2});
+        assertFalse(saver.hasLineRemapping());
+        assertTrue(result.getLineNumbers().isEmpty());
+
+        saver.saveClassFile("other/Class", "other", new int[] {0, 1, 9, 2});
+        assertTrue(saver.hasLineRemapping());
+        assertEquals(Map.of(2, 9), result.getLineNumbers());
+        assertEquals(9, result.getMaxLineNumber());
+
+        DecompilationResult vfResult = new DecompilationResult();
+        VineflowerResultSaver vfSaver = new VineflowerResultSaver(vfResult);
+        vfSaver.saveClassFile("any/VfClass", "src", new int[] {12, 4});
+        assertTrue(vfSaver.hasLineRemapping());
+        assertEquals(Map.of(4, 12), vfResult.getLineNumbers());
+    }
+
+    @Test
+    void testCfrOutputStreamFactoryIgnoresMissingAndInvalidLineMappings() {
+        CFROutputStreamFactory factory = new CFROutputStreamFactory();
+        var sink = factory.getSink(SinkType.LINENUMBER, SinkClass.LINE_NUMBER_MAPPING);
+
+        sink.write(lineNumberMapping(null, new TreeMap<>(Map.of(1, 2))));
+        sink.write(lineNumberMapping(new TreeMap<>(Map.of(1, 10)), null));
+        sink.write(lineNumberMapping(new TreeMap<>(Map.of(1, 10, 2, 0, 3, -5)),
+                new TreeMap<>(Map.of(1, 2, 2, 3, 3, 4, 4, 5))));
+
+        assertEquals(Map.of(2, 10), factory.getLineMapping());
+    }
+
+    @Test
+    void testCfrAddLineNumberIgnoresNonPositiveSourceLines() throws Exception {
+        Method addLineNumber = CFRDecompiler.class.getDeclaredMethod("addLineNumber", String.class, Map.class);
+        addLineNumber.setAccessible(true);
+        Map<Integer, Integer> mapping = new HashMap<>();
+        mapping.put(1, 12);
+        mapping.put(2, 0);
+        mapping.put(3, -3);
+        mapping.put(4, null);
+        mapping.put(5, 5);
+
+        String formatted = (String) addLineNumber.invoke(null, "a\nb\nc\nd\ne\n", mapping);
+        List<String> lines = formatted.lines().toList();
+        assertEquals("/* 12 */ a", lines.get(0));
+        assertEquals("         b", lines.get(1));
+        assertEquals("         c", lines.get(2));
+        assertEquals("         d", lines.get(3));
+        assertEquals("/*  5 */ e", lines.get(4));
+    }
+
+    @Test
+    void testProcyonPutLineNumberPositionsIgnoresNonPositiveLines() throws Exception {
+        Method putPositions = ProcyonDecompiler.class.getDeclaredMethod("putLineNumberPositions",
+                DecompilationResult.class, List.class);
+        putPositions.setAccessible(true);
+        DecompilationResult result = new DecompilationResult();
+        List<LineNumberPosition> positions = List.of(
+                new LineNumberPosition(0, 5, 1),
+                new LineNumberPosition(10, 0, 1),
+                new LineNumberPosition(-1, 5, 1),
+                new LineNumberPosition(10, -2, 1),
+                new LineNumberPosition(17, 4, 1)
+        );
+
+        putPositions.invoke(null, result, positions);
+
+        assertEquals(Map.of(4, 17), result.getLineNumbers());
+        assertEquals(17, result.getMaxLineNumber());
+    }
+
+    private static LineNumberMapping lineNumberMapping(NavigableMap<Integer, Integer> classFileMappings,
+            NavigableMap<Integer, Integer> mappings) {
+        return new LineNumberMapping() {
+            @Override
+            public String methodName() {
+                return "m";
+            }
+
+            @Override
+            public String methodDescriptor() {
+                return "()V";
+            }
+
+            @Override
+            public NavigableMap<Integer, Integer> getMappings() {
+                return mappings;
+            }
+
+            @Override
+            public NavigableMap<Integer, Integer> getClassFileMappings() {
+                return classFileMappings;
+            }
+        };
     }
 
     private static void assertProvidesLineNumbers(DecompilationResult result) {
