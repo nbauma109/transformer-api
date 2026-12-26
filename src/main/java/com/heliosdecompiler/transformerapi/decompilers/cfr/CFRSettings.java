@@ -55,6 +55,7 @@ public class CFRSettings {
     }
 
     public static Map<String, String> lineNumbers() {
-        return Map.of("showversion", "false", "trackbytecodeloc", "true");
+        // Realignment expects the initializers of the fields at their declarations: don't rely on CFR's default
+        return Map.of("showversion", "false", "trackbytecodeloc", "true", "liftconstructorinit", "true");
     }
 }
