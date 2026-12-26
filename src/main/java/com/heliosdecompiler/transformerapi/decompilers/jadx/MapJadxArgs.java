@@ -34,6 +34,8 @@ public class MapJadxArgs extends JadxArgs implements SettingsApplicable  {
 
     public MapJadxArgs(Map<String, String> settings) throws IllegalAccessException, IllegalArgumentException, InvocationTargetException {
         applySettings(settings);
+        // Realignment expects the initializers of the fields at their declarations: keep the pass which moves them there
+        getDisabledPasses().remove("ExtractFieldInit");
     }
 
     public static Map<String, String> defaults() {

@@ -157,6 +157,24 @@ class DecompilerLineNumbersTest {
                 () -> engine + ": " + result.getLineNumbers());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {Decompilers.ENGINE_CFR, Decompilers.ENGINE_JADX})
+    void testLineNumberSettingsMoveFieldInitializersToDeclarations(String engine) throws Exception {
+        String name = "FieldInitializer";
+        Path source = fixtureDirectory.resolve(name + ".java");
+        Files.writeString(source, "public class " + name + " { private final Object value = new Object(); }");
+        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
+                "--release", "8", "-g", "-d", fixtureDirectory.toString(), source.toString()));
+        byte[] bytes = Files.readAllBytes(fixtureDirectory.resolve(name + ".class"));
+        Loader loader = new Loader(type -> type.startsWith(name), type -> type.startsWith(name) ? bytes : null);
+        Map<String, String> settings = Decompilers.ENGINE_CFR.equals(engine) ? CFRSettings.lineNumbers() : MapJadxArgs.lineNumbers();
+
+        String output = StandardTransformers.decompile(loader, name, settings, engine).getDecompiledOutput();
+
+        assertTrue(output.contains("value = new Object();"), output);
+        assertFalse(output.contains("this.value"), output);
+    }
+
     private static Loader mappingLoader(byte[] bytes) {
         return new Loader(DecompilerLineNumbersTest::isMappingClass, name -> isMappingClass(name) ? bytes : null);
     }
