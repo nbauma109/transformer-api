@@ -120,6 +120,25 @@ class MainTest {
     }
 
     @Test
+    void keepsNestedClassesWithTheirOuterOneUnderTheClassFolderOfAWebOrBootArchive() throws IOException {
+        for (String root : List.of("WEB-INF/classes/", "BOOT-INF/classes/")) {
+            String folder = root.substring(0, root.indexOf('-'));
+            Path archive = jar(folder + ".jar", root + "demo/Sample.class", root + "demo/Sample$Nested.class");
+            Path exploded = work.resolve("exploded-" + folder);
+            Path packageFolder = Files.createDirectories(exploded.resolve(root + "demo"));
+            for (String name : List.of("Sample.class", "Sample$Nested.class")) {
+                Files.copy(classes.resolve("demo/" + name), packageFolder.resolve(name));
+            }
+            for (Path input : List.of(archive, exploded)) {
+                assertEquals(Main.SUCCESS, run(input.toString()), errors);
+                // one source, which holds the nested class
+                assertEquals(1, output.split("package demo;", -1).length - 1, output);
+                assertTrue(output.contains("class Nested"), output);
+            }
+        }
+    }
+
+    @Test
     void writesAndRealignsOnTheOriginalLineNumbers() {
         for (String engine : Options.ENGINE_NAMES.keySet()) {
             assertEquals(Main.SUCCESS, run("-e", engine, "-l", jar.toString()), errors);

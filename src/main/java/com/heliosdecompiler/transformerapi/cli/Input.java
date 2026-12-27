@@ -63,8 +63,15 @@ record Input(Loader loader, List<String> types) {
                     .map(file -> root.relativize(file).toString().replace(root.getFileSystem().getSeparator(), "/"))
                     .toList();
         }
-        Loader loader = loader(root.toUri(), name -> root.resolve(name + SUFFIX));
-        return new Input(loader, topLevelTypes(names, name -> Files.readAllBytes(root.resolve(name + SUFFIX))));
+        // the files of the classes, by the names of these, which an exploded WAR or Spring Boot JAR prefixes
+        Map<String, Path> classes = new HashMap<>();
+        for (String name : names) {
+            if (name.endsWith(SUFFIX)) {
+                add(classes, name, root.resolve(name));
+            }
+        }
+        Loader loader = loader(root.toUri(), name -> classes.getOrDefault(name, root.resolve(name + SUFFIX)));
+        return new Input(loader, topLevelTypes(classes.keySet(), name -> Files.readAllBytes(classes.get(name))));
     }
 
     private static Input ofClassFile(Path file) throws IOException {
@@ -90,12 +97,24 @@ record Input(Loader loader, List<String> types) {
             for (ZipEntry entry : zip.stream().filter(e -> e.getName().endsWith(SUFFIX)).toList()) {
                 String name = entry.getName();
                 try (var in = zip.getInputStream(entry)) {
-                    classes.put(name.substring(0, name.length() - SUFFIX.length()), in.readAllBytes());
+                    add(classes, name, in.readAllBytes());
                 }
             }
         }
         Loader loader = new Loader(classes::containsKey, classes::get, archive.toAbsolutePath().toUri());
-        return new Input(loader, topLevelTypes(classes.keySet().stream().map(name -> name + SUFFIX).toList(), classes::get));
+        return new Input(loader, topLevelTypes(classes.keySet(), classes::get));
+    }
+
+    /**
+     * Adds a class under its internal name, without the folder which holds the classes of a WAR or Spring Boot JAR: the
+     * decompilers find the nested classes by the name of their outer one. A second class of the same name keeps the
+     * folder, so that it is not dropped silently.
+     */
+    private static <T> void add(Map<String, T> classes, String fileName, T value) {
+        String path = fileName.substring(0, fileName.length() - SUFFIX.length());
+        if (classes.putIfAbsent(path.replaceFirst("^(WEB|BOOT)-INF/classes/", ""), value) != null) {
+            classes.put(path, value);
+        }
     }
 
     private interface Locator {
@@ -114,12 +133,12 @@ record Input(Loader loader, List<String> types) {
     }
 
     /** The classes which have no outer class among the others, as that one's source holds them. */
-    private static List<String> topLevelTypes(List<String> fileNames, FailableFunction<String, byte[], IOException> read)
+    private static List<String> topLevelTypes(Set<String> names, FailableFunction<String, byte[], IOException> read)
             throws IOException {
         Set<String> types = new HashSet<>();
-        for (String name : fileNames) {
-            if (name.endsWith(SUFFIX) && !name.endsWith("module-info.class") && !name.startsWith("META-INF/")) {
-                types.add(name.substring(0, name.length() - SUFFIX.length()));
+        for (String name : names) {
+            if (!name.endsWith("module-info") && !name.startsWith("META-INF/")) {
+                types.add(name);
             }
         }
         List<String> topLevel = new ArrayList<>();
