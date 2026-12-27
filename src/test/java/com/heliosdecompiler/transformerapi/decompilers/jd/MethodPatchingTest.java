@@ -157,6 +157,34 @@ class MethodPatchingTest {
         assertTrue(fromLocation.contains(MethodPatcher.Fallback.JD_CORE_V0.comment()), fromLocation);
     }
 
+    @Test
+    void patchesThroughEveryNameOfTheJDCoreEngines() throws Exception {
+        for (String engine : new String[] { Decompilers.ENGINE_JD_CORE, Decompilers.ENGINE_JD_CORE_V1 }) {
+            String output = StandardTransformers.decompileAndPatch(loader(), TYPE, preferences(false, false), engine)
+                    .getDecompiledOutput();
+            assertTrue(output.contains(MethodPatcher.Fallback.JD_CORE_V0.comment()), output);
+        }
+        // JD-Core V0 decompiles this class, so there is nothing to patch
+        assertEquals(StandardTransformers.decompile(loader(), TYPE, Map.of(), Decompilers.ENGINE_JD_CORE_V0).getDecompiledOutput(),
+                StandardTransformers.decompileAndPatch(loader(), TYPE, Map.of(), Decompilers.ENGINE_JD_CORE_V0)
+                        .getDecompiledOutput());
+    }
+
+    @Test
+    void preferencesAreReadBackFromTheirOptions() {
+        for (boolean value : new boolean[] { false, true }) {
+            Map<String, String> options = Map.of(
+                    Preferences.ESCAPE_UNICODE_CHARACTERS, Boolean.toString(value),
+                    Preferences.OMIT_THIS_PREFIX, Boolean.toString(value),
+                    Preferences.DISPLAY_DEFAULT_CONSTRUCTOR, Boolean.toString(value),
+                    Preferences.REALIGN_LINE_NUMBERS, Boolean.toString(value),
+                    Preferences.WRITE_LINE_NUMBERS, Boolean.toString(value),
+                    Preferences.WRITE_METADATA, Boolean.toString(value));
+
+            assertEquals(options, JDSettings.toMap(new Preferences(options)));
+        }
+    }
+
     private static Map<String, String> preferences(boolean realign, boolean write) {
         return Map.of(Preferences.REALIGN_LINE_NUMBERS, Boolean.toString(realign),
                 Preferences.WRITE_LINE_NUMBERS, Boolean.toString(write));
@@ -189,6 +217,14 @@ class MethodPatchingTest {
         DecompilationResult failed = result("class A {\n    void a() {\n        // Byte code:\n    }\n}\n");
         Map<String, String> options = Map.of();
 
+        // JD-Core V1 may also give up with an assertion
+        DecompilationResult asserted = result(
+                "class A {\n    void a() {\n        assert false : \"Decompilation failed at line #1\";\n    }\n}\n");
+        assertSame(asserted,
+                MethodPatching.patch(asserted, options, MethodPatcher.Fallback.JD_CORE_V0, o -> asserted, o -> asserted));
+        // the other decompiler has no counterpart for the failed method
+        assertSame(failed, MethodPatching.patch(failed, options, MethodPatcher.Fallback.JD_CORE_V1, o -> failed,
+                o -> result("class B {\n}\n")));
         // the other decompiler fails too
         assertSame(failed, MethodPatching.patch(failed, options, MethodPatcher.Fallback.JD_CORE_V1, o -> failed, o -> failed));
         // its output is not Java

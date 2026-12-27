@@ -34,7 +34,7 @@ import static jd.core.preferences.Preferences.WRITE_LINE_NUMBERS;
 final class MethodPatching {
 
     /** The line number which heads a line of a source written with line numbers. */
-    private static final Pattern MARGIN = Pattern.compile("^/\\* *+(\\d++) *+\\*/");
+    private static final Pattern MARGIN = Pattern.compile("^/\\* *+([1-9]\\d*+) *+\\*/");
 
     @FunctionalInterface
     interface Decompilation {
@@ -89,10 +89,8 @@ final class MethodPatching {
             Matcher margin = MARGIN.matcher(lines[i]);
             if (margin.lookingAt()) {
                 int lineNumber = Integer.parseInt(margin.group(1));
-                if (lineNumber > 0) {
-                    result.putLineNumber(i + 1, lineNumber);
-                    maxLineNumber = Math.max(maxLineNumber, lineNumber);
-                }
+                result.putLineNumber(i + 1, lineNumber);
+                maxLineNumber = Math.max(maxLineNumber, lineNumber);
             }
         }
         result.setMaxLineNumber(maxLineNumber);
