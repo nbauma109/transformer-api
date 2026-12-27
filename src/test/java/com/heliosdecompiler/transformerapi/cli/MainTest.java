@@ -225,7 +225,7 @@ class MainTest {
         for (String option : new String[] { "-v", "--version" }) {
             assertEquals(Main.SUCCESS, run(option));
             // the build has put the version of the project in place of the expression
-            assertTrue(output.matches("transformer-cli \\d\\S*\\R"), output);
+            assertTrue(output.matches("transformer-api \\d\\S*\\R"), output);
         }
     }
 

@@ -107,7 +107,28 @@ With the other decompilers it is the same as `decompile`. A `Decompiler` offers 
 
 ## Command line
 
-[`cli`](cli/README.md) decompiles classes, JARs and folders with any of these decompilers, or with all of them side by side.
+The library decompiles `.class` files, JARs (and other ZIP archives, such as WARs) and folders of classes from the command
+line. It runs with its dependencies on the class path, which Maven can gather, from the root of this repository, with:
+
+```sh
+mvn -DskipTests -Dgpg.skip=true package dependency:copy-dependencies -DincludeScope=runtime
+java -cp "target/*:target/dependency/*" com.heliosdecompiler.transformerapi.cli.Main [options] <class, JAR or folder>...
+```
+
+On Windows, separate the class path entries with `;` instead of `:`.
+
+| Option | Effect |
+|---|---|
+| `-e`, `--engine <names>` | Decompilers to run, separated by commas, or `all`: `cfr`, `procyon`, `fernflower`, `vineflower` (default), `jadx`, `jd-v0`, `jd-v1` |
+| `-o`, `--output <folder>` | Write `.java` files there instead of printing them. With several engines, which needs it, each one gets its own sub-folder |
+| `-p`, `--patch` | Fill in the methods which one JD-Core fails on from the other one |
+| `-l`, `--line-numbers` | Write the original line numbers |
+| `-r`, `--realign` | Move the code to its original line numbers. The decompilers other than JD-Core keep their line number comments |
+| `-h`, `--help` | Show the usage, as does running without any argument |
+| `-v`, `--version` | Show the version |
+
+A folder is read as the root of a class path, so its sub-folders are the packages. The exit status is 0 on success, 1 if
+something could not be decompiled (the rest still is) and 2 if the command line is wrong.
 
 ## Features
 

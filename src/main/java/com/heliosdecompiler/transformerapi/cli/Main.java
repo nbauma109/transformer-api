@@ -85,7 +85,7 @@ public final class Main {
             return SUCCESS;
         }
         if (options.version()) {
-            out.println("transformer-cli " + version());
+            out.println("transformer-api " + version());
             return SUCCESS;
         }
         Main main = new Main(options, out, err);

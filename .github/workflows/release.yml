@@ -27,13 +27,7 @@ jobs:
         run: mkdir -p "$HOME/.m2" && cp .github/maven-settings.xml "$HOME/.m2/settings.xml"
 
       - name: Build with Maven
-        run: mvn --no-transfer-progress -B -Dgpg.skip=true install
-
-      - name: Build the command line front end
-        shell: bash
-        run: |
-          version="$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)"
-          mvn --no-transfer-progress -B -f cli/pom.xml -Drevision="$version" package
+        run: mvn --no-transfer-progress -B package
 
       # The fork of marvinpinto/action-automatic-releases, rewritten in bash, which also formats the release notes
       - name: Create release

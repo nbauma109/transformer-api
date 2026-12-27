@@ -46,7 +46,7 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
     static final Map<String, String> ENGINE_NAMES = engines0();
 
     static final String USAGE = """
-            Usage: java -jar transformer-cli.jar [options] <class, JAR or folder>...
+            Usage: java -cp <class path> com.heliosdecompiler.transformerapi.cli.Main [options] <class, JAR or folder>...
 
               -e, --engine <names>   decompilers to run, separated by commas, or 'all'
                                      (%s; default: vineflower)
