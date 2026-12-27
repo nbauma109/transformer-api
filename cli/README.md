@@ -28,7 +28,8 @@ java -jar transformer-cli.jar [options] <class, JAR or folder>...
 | `-p`, `--patch` | Fill in the methods which one JD-Core fails on from the other one |
 | `-l`, `--line-numbers` | Write the original line numbers |
 | `-r`, `--realign` | Move the code to its original line numbers. The decompilers other than JD-Core keep their line number comments |
-| `-h`, `--help` | Show the usage |
+| `-h`, `--help` | Show the usage, as does running without any argument |
+| `-v`, `--version` | Show the version |
 
 A folder is read as the root of a class path, so its sub-folders are the packages. Nested classes are part of the source
 of their outer class.

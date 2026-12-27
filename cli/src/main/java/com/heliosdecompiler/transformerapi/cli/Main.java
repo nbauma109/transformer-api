@@ -26,7 +26,9 @@ import com.heliosdecompiler.transformerapi.decompilers.procyon.MapDecompilerSett
 import com.heliosdecompiler.transformerapi.decompilers.vineflower.VineflowerSettings;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -82,9 +84,22 @@ public final class Main {
             out.print(Options.USAGE);
             return SUCCESS;
         }
+        if (options.version()) {
+            out.println("transformer-cli " + version());
+            return SUCCESS;
+        }
         Main main = new Main(options, out, err);
         options.inputs().forEach(main::decompile);
         return main.failures == 0 ? SUCCESS : FAILURE;
+    }
+
+    /** The version which the build wrote next to this class. */
+    private static String version() {
+        try (InputStream in = Main.class.getResourceAsStream("version.txt")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void decompile(Path path) {

@@ -36,10 +36,11 @@ import java.util.Set;
  * @param lineNumbers whether to write the original line numbers
  * @param realign     whether to move the code to its original lines
  * @param help        whether only the usage is wanted
+ * @param version     whether only the version is wanted
  * @param inputs      what to decompile
  */
 record Options(List<String> engines, Path output, boolean patch, boolean lineNumbers, boolean realign, boolean help,
-        List<Path> inputs) {
+        boolean version, List<Path> inputs) {
 
     /** The engine names of the library, by their names on the command line. */
     static final Map<String, String> ENGINE_NAMES = engines0();
@@ -55,6 +56,7 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
               -l, --line-numbers     write the original line numbers
               -r, --realign          move the code to its original line numbers
               -h, --help             show this help
+              -v, --version          show the version
             """.formatted(String.join(", ", ENGINE_NAMES.keySet()));
 
     private static Map<String, String> engines0() {
@@ -78,7 +80,8 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
         boolean patch = false;
         boolean lineNumbers = false;
         boolean realign = false;
-        boolean help = false;
+        boolean help = args.length == 0;
+        boolean version = false;
         List<Path> inputs = new ArrayList<>();
         Iterator<String> remaining = List.of(args).iterator();
         while (remaining.hasNext()) {
@@ -90,6 +93,7 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
                 case "-l", "--line-numbers" -> lineNumbers = true;
                 case "-r", "--realign" -> realign = true;
                 case "-h", "--help" -> help = true;
+                case "-v", "--version" -> version = true;
                 default -> {
                     if (arg.startsWith("-")) {
                         throw new IllegalArgumentException("Unknown option: " + arg);
@@ -101,13 +105,15 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
         if (engines.isEmpty()) {
             engines.add("vineflower");
         }
-        if (!help && inputs.isEmpty()) {
+        boolean decompiles = !help && !version;
+        if (decompiles && inputs.isEmpty()) {
             throw new IllegalArgumentException("Nothing to decompile");
         }
-        if (!help && output == null && engines.size() > 1) {
+        if (decompiles && output == null && engines.size() > 1) {
             throw new IllegalArgumentException("Several engines need an output folder");
         }
-        return new Options(List.copyOf(engines), output, patch, lineNumbers, realign, help, List.copyOf(inputs));
+        return new Options(List.copyOf(engines), output, patch, lineNumbers, realign, help, version,
+                List.copyOf(inputs));
     }
 
     private static String value(String option, Iterator<String> remaining) {

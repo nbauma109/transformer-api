@@ -221,11 +221,23 @@ class MainTest {
     }
 
     @Test
-    void explainsHowToBeUsed() {
-        assertEquals(Main.SUCCESS, run("--help"));
-        assertEquals(Options.USAGE, output);
+    void tellsItsVersion() {
+        for (String option : new String[] { "-v", "--version" }) {
+            assertEquals(Main.SUCCESS, run(option));
+            // the build has put the version of the project in place of the expression
+            assertTrue(output.matches("transformer-cli \\d\\S*\\R"), output);
+        }
+    }
 
-        for (String[] wrong : new String[][] { {}, { "-x", "a.jar" }, { "-e" }, { "-e", "jad", "a.jar" },
+    @Test
+    void explainsHowToBeUsed() {
+        for (String[] help : new String[][] { {}, { "-h" }, { "--help" } }) {
+            assertEquals(Main.SUCCESS, run(help));
+            assertEquals(Options.USAGE, output);
+            assertEquals("", errors);
+        }
+
+        for (String[] wrong : new String[][] { { "-p" }, { "-x", "a.jar" }, { "-e" }, { "-e", "jad", "a.jar" },
                 { "-e", "cfr,jadx", "a.jar" } }) {
             assertEquals(Main.USAGE_ERROR, run(wrong));
             assertTrue(errors.endsWith(Options.USAGE), errors);
