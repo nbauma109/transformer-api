@@ -105,6 +105,10 @@ takes the same arguments as `decompile` and fills in such methods from the other
 With the other decompilers it is the same as `decompile`. A `Decompiler` offers the same through `decompileAndPatch` and
 `decompileFromArchiveAndPatch`.
 
+## Command line
+
+[`cli`](cli/README.md) decompiles classes, JARs and folders with any of these decompilers, or with all of them side by side.
+
 ## Features
 
 - Agnostic loader utility
