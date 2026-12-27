@@ -56,7 +56,7 @@ record Options(List<String> engines, Path output, boolean patch, boolean lineNum
               -l, --line-numbers     write the original line numbers
               -r, --realign          move the code to its original line numbers
               -h, --help             show this help
-              -v, --version          show the version
+              -v, --version          show the versions of the library and of the decompilers
             """.formatted(String.join(", ", ENGINE_NAMES.keySet()));
 
     private static Map<String, String> engines0() {

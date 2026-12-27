@@ -221,11 +221,16 @@ class MainTest {
     }
 
     @Test
-    void tellsItsVersion() {
+    void tellsItsVersionAndTheOnesOfTheDecompilers() {
         for (String option : new String[] { "-v", "--version" }) {
             assertEquals(Main.SUCCESS, run(option));
             // the build has put the version of the project in place of the expression
-            assertTrue(output.matches("transformer-api \\d\\S*\\R"), output);
+            List<String> lines = output.lines().toList();
+            assertTrue(lines.getFirst().matches("transformer-api \\d\\S*"), output);
+            assertEquals(Options.ENGINE_NAMES.keySet().stream().toList(),
+                    lines.stream().skip(1).map(line -> line.strip().split(" +")[0]).toList(), output);
+            assertTrue(lines.stream().skip(1).allMatch(line -> line.matches("  \\S+ +\\S.*")), output);
+            assertFalse(output.contains("null"), output);
         }
     }
 

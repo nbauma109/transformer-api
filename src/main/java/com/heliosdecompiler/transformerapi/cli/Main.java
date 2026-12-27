@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import jd.core.DecompilationResult;
@@ -85,12 +86,22 @@ public final class Main {
             return SUCCESS;
         }
         if (options.version()) {
-            out.println("transformer-api " + version());
+            printVersions(out);
             return SUCCESS;
         }
         Main main = new Main(options, out, err);
         options.inputs().forEach(main::decompile);
         return main.failures == 0 ? SUCCESS : FAILURE;
+    }
+
+    /** The version of the library, then the ones of the decompilers by their names on the command line. */
+    private static void printVersions(PrintStream out) {
+        out.println("transformer-api " + version());
+        Options.ENGINE_NAMES.forEach((name, engine) -> {
+            // some are read from the manifest of the JAR, which loose class files come without
+            String version = Objects.requireNonNullElse(Decompilers.valueOf(engine).getDecompilerVersion(), "unknown");
+            out.println("  %-11s %s".formatted(name, version));
+        });
     }
 
     /** The version which the build wrote next to this class. */

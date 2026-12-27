@@ -125,7 +125,7 @@ On Windows, separate the class path entries with `;` instead of `:`.
 | `-l`, `--line-numbers` | Write the original line numbers |
 | `-r`, `--realign` | Move the code to its original line numbers. The decompilers other than JD-Core keep their line number comments |
 | `-h`, `--help` | Show the usage, as does running without any argument |
-| `-v`, `--version` | Show the version |
+| `-v`, `--version` | Show the versions of the library and of each decompiler |
 
 A folder is read as the root of a class path, so its sub-folders are the packages. The exit status is 0 on success, 1 if
 something could not be decompiled (the rest still is) and 2 if the command line is wrong.
