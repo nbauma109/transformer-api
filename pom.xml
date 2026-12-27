@@ -80,6 +80,13 @@
   </scm>
 
   <build>
+    <resources>
+      <!-- for the version option of the command line -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
