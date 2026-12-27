@@ -17,6 +17,7 @@
 package com.heliosdecompiler.transformerapi.decompilers.jd;
 
 import org.apache.commons.lang3.time.StopWatch;
+import org.jd.core.v1.util.MethodPatcher;
 
 import com.heliosdecompiler.transformerapi.common.Loader;
 import com.heliosdecompiler.transformerapi.decompilers.Decompiler;
@@ -48,6 +49,20 @@ public class JDCoreV0Decompiler extends Decompiler.AbstractDecompiler implements
         time = stopWatch.getTime();
 
         return printer.getResult();
+    }
+
+    @Override
+    public DecompilationResult decompileAndPatch(Loader loader, String internalName, Preferences preferences) throws IOException {
+        StopWatch stopWatch = StopWatch.createStarted();
+
+        DecompilationResult result = MethodPatching.patch(decompile(loader, internalName, preferences), JDSettings.toMap(preferences),
+                MethodPatcher.Fallback.JD_CORE_V1,
+                options -> decompile(loader, internalName, new Preferences(options)),
+                options -> new JDCoreV1Decompiler(getName()).decompile(loader, internalName, options));
+
+        time = stopWatch.getTime();
+
+        return result;
     }
 
     @Override

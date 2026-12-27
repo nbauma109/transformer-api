@@ -18,6 +18,11 @@ package com.heliosdecompiler.transformerapi.decompilers.jd;
 
 import java.util.Map;
 
+import jd.core.preferences.Preferences;
+
+import static jd.core.preferences.Preferences.DISPLAY_DEFAULT_CONSTRUCTOR;
+import static jd.core.preferences.Preferences.ESCAPE_UNICODE_CHARACTERS;
+import static jd.core.preferences.Preferences.OMIT_THIS_PREFIX;
 import static jd.core.preferences.Preferences.REALIGN_LINE_NUMBERS;
 import static jd.core.preferences.Preferences.WRITE_LINE_NUMBERS;
 import static jd.core.preferences.Preferences.WRITE_METADATA;
@@ -36,6 +41,17 @@ public class JDSettings {
 
     public static Map<String, String> lineNumbers() {
         return Map.of(WRITE_LINE_NUMBERS, TRUE, REALIGN_LINE_NUMBERS, TRUE, WRITE_METADATA, FALSE);
+    }
+
+    /** The options which {@code new Preferences(options)} reads back into equal preferences. */
+    static Map<String, String> toMap(Preferences preferences) {
+        return Map.of(
+                ESCAPE_UNICODE_CHARACTERS, Boolean.toString(preferences.isUnicodeEscape()),
+                OMIT_THIS_PREFIX, Boolean.toString(!preferences.isShowPrefixThis()),
+                DISPLAY_DEFAULT_CONSTRUCTOR, Boolean.toString(preferences.getShowDefaultConstructor()),
+                REALIGN_LINE_NUMBERS, Boolean.toString(preferences.getRealignmentLineNumber()),
+                WRITE_LINE_NUMBERS, Boolean.toString(preferences.isShowLineNumbers()),
+                WRITE_METADATA, Boolean.toString(preferences.isWriteMetaData()));
     }
 
 }
