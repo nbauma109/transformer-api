@@ -124,6 +124,9 @@ public final class Main {
         if (input.types().isEmpty()) {
             fail(path.toString(), new IOException("No class to decompile"));
         }
+        for (String entry : input.hidden()) {
+            fail(entry, new IOException("Not decompiled, as another class has the same name"));
+        }
         for (String engine : options.engines()) {
             for (String type : input.types()) {
                 try {
@@ -185,8 +188,7 @@ public final class Main {
         }
         Path folder = options.engines().size() > 1 ? options.output().resolve(engine) : options.output();
         folder = folder.toAbsolutePath().normalize();
-        String name = type.replaceFirst("^(WEB|BOOT)-INF/classes/", "") + ".java";
-        Path file = folder.resolve(name).normalize();
+        Path file = folder.resolve(type + ".java").normalize();
         // the names of the entries of an archive may lead anywhere
         if (!file.startsWith(folder)) {
             throw new IOException("Not written, as it would be outside of the output folder");

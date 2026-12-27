@@ -27,11 +27,13 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -41,10 +43,13 @@ import java.util.zip.ZipFile;
  *
  * @param loader what loads them and the classes which they use
  * @param types  the internal names of the classes to decompile; nested classes come with their outer one
+ * @param hidden the entries which are not decompiled, as another class has their name
  */
-record Input(Loader loader, List<String> types) {
+record Input(Loader loader, List<String> types, List<String> hidden) {
 
     private static final String SUFFIX = ".class";
+    /** The folder which holds the classes of a WAR or Spring Boot JAR. */
+    private static final Pattern CLASS_FOLDER = Pattern.compile("^(WEB|BOOT)-INF/classes/");
 
     static Input of(Path path) throws IOException {
         if (Files.isDirectory(path)) {
@@ -65,13 +70,12 @@ record Input(Loader loader, List<String> types) {
         }
         // the files of the classes, by the names of these, which an exploded WAR or Spring Boot JAR prefixes
         Map<String, Path> classes = new HashMap<>();
-        for (String name : names) {
-            if (name.endsWith(SUFFIX)) {
-                add(classes, name, root.resolve(name));
-            }
+        List<String> hidden = new ArrayList<>();
+        for (String name : outsideOfClassFolderFirst(names.stream().filter(n -> n.endsWith(SUFFIX)))) {
+            add(classes, name, root.resolve(name), hidden);
         }
         Loader loader = loader(root.toUri(), name -> classes.getOrDefault(name, root.resolve(name + SUFFIX)));
-        return new Input(loader, topLevelTypes(classes.keySet(), name -> Files.readAllBytes(classes.get(name))));
+        return new Input(loader, topLevelTypes(classes.keySet(), name -> Files.readAllBytes(classes.get(name))), hidden);
     }
 
     private static Input ofClassFile(Path file) throws IOException {
@@ -87,33 +91,37 @@ record Input(Loader loader, List<String> types) {
             boolean samePackage = name.startsWith(packagePrefix) && name.indexOf('/', packagePrefix.length()) < 0;
             return samePackage ? directory.resolve(name.substring(packagePrefix.length()) + SUFFIX) : null;
         });
-        return new Input(loader, List.of(type));
+        return new Input(loader, List.of(type), List.of());
     }
 
     private static Input ofArchive(Path archive) throws IOException {
         // read it all now: the loader is used long after this method returns
         Map<String, byte[]> classes = new HashMap<>();
+        List<String> hidden = new ArrayList<>();
         try (ZipFile zip = new ZipFile(archive.toFile())) {
-            for (ZipEntry entry : zip.stream().filter(e -> e.getName().endsWith(SUFFIX)).toList()) {
-                String name = entry.getName();
-                try (var in = zip.getInputStream(entry)) {
-                    add(classes, name, in.readAllBytes());
+            for (String name : outsideOfClassFolderFirst(zip.stream().map(ZipEntry::getName).filter(n -> n.endsWith(SUFFIX)))) {
+                try (var in = zip.getInputStream(zip.getEntry(name))) {
+                    add(classes, name, in.readAllBytes(), hidden);
                 }
             }
         }
         Loader loader = new Loader(classes::containsKey, classes::get, archive.toAbsolutePath().toUri());
-        return new Input(loader, topLevelTypes(classes.keySet(), classes::get));
+        return new Input(loader, topLevelTypes(classes.keySet(), classes::get), hidden);
+    }
+
+    /** So that, of two classes of the same name, the one which the loader would find first is kept. */
+    private static List<String> outsideOfClassFolderFirst(Stream<String> fileNames) {
+        return fileNames.sorted(Comparator.comparing((String name) -> CLASS_FOLDER.matcher(name).find())).toList();
     }
 
     /**
-     * Adds a class under its internal name, without the folder which holds the classes of a WAR or Spring Boot JAR: the
-     * decompilers find the nested classes by the name of their outer one. A second class of the same name keeps the
-     * folder, so that it is not dropped silently.
+     * Adds a class under its internal name, without the class folder of its archive: the decompilers find the nested
+     * classes by the name of their outer one, and cannot tell apart two classes which only differ by that folder.
      */
-    private static <T> void add(Map<String, T> classes, String fileName, T value) {
+    private static <T> void add(Map<String, T> classes, String fileName, T value, List<String> hidden) {
         String path = fileName.substring(0, fileName.length() - SUFFIX.length());
-        if (classes.putIfAbsent(path.replaceFirst("^(WEB|BOOT)-INF/classes/", ""), value) != null) {
-            classes.put(path, value);
+        if (classes.putIfAbsent(CLASS_FOLDER.matcher(path).replaceFirst(""), value) != null) {
+            hidden.add(fileName);
         }
     }
 

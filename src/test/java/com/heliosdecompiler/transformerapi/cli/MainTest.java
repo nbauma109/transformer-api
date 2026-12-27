@@ -139,6 +139,21 @@ class MainTest {
     }
 
     @Test
+    void reportsTheClassWhichAnotherOneOfTheSameNameHides() throws IOException {
+        String inFolder = "BOOT-INF/classes/demo/Sample.class";
+        for (List<String> entries : List.of(List.of(inFolder, "demo/Sample.class"), List.of("demo/Sample.class", inFolder))) {
+            // a new file each time, as the loader keeps the archives next to its input open
+            Path archive = jar("twice-" + entries.indexOf(inFolder) + ".jar", entries.toArray(String[]::new));
+
+            assertEquals(Main.FAILURE, run(archive.toString()));
+
+            // whatever their order, the class which is kept is the one outside of the class folder
+            assertTrue(errors.startsWith(inFolder + ": Not decompiled"), errors);
+            assertEquals(1, output.split("package demo;", -1).length - 1, output);
+        }
+    }
+
+    @Test
     void writesAndRealignsOnTheOriginalLineNumbers() {
         for (String engine : Options.ENGINE_NAMES.keySet()) {
             assertEquals(Main.SUCCESS, run("-e", engine, "-l", jar.toString()), errors);
