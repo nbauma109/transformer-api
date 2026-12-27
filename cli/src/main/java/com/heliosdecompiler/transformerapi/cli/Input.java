@@ -15,7 +15,10 @@
  */
 package com.heliosdecompiler.transformerapi.cli;
 
+import org.apache.commons.lang3.function.FailableFunction;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Opcodes;
 
 import com.heliosdecompiler.transformerapi.common.Loader;
 
@@ -61,15 +64,19 @@ record Input(Loader loader, List<String> types) {
                     .toList();
         }
         Loader loader = loader(root.toUri(), name -> root.resolve(name + SUFFIX));
-        return new Input(loader, topLevelTypes(names));
+        return new Input(loader, topLevelTypes(names, name -> Files.readAllBytes(root.resolve(name + SUFFIX))));
     }
 
     private static Input ofClassFile(Path file) throws IOException {
         String type = new ClassReader(Files.readAllBytes(file)).getClassName();
         String packagePrefix = type.substring(0, type.lastIndexOf('/') + 1);
         Path directory = file.toAbsolutePath().getParent();
-        // the classes of the same package are next to the file, wherever it is
+        // the other classes of its package are next to the file, wherever it is
         Loader loader = loader(file.toAbsolutePath().toUri(), name -> {
+            // the file may have been renamed
+            if (name.equals(type)) {
+                return file;
+            }
             boolean samePackage = name.startsWith(packagePrefix) && name.indexOf('/', packagePrefix.length()) < 0;
             return samePackage ? directory.resolve(name.substring(packagePrefix.length()) + SUFFIX) : null;
         });
@@ -88,7 +95,7 @@ record Input(Loader loader, List<String> types) {
             }
         }
         Loader loader = new Loader(classes::containsKey, classes::get, archive.toAbsolutePath().toUri());
-        return new Input(loader, topLevelTypes(classes.keySet().stream().map(name -> name + SUFFIX).toList()));
+        return new Input(loader, topLevelTypes(classes.keySet().stream().map(name -> name + SUFFIX).toList(), classes::get));
     }
 
     private interface Locator {
@@ -106,7 +113,9 @@ record Input(Loader loader, List<String> types) {
         }, uri);
     }
 
-    private static List<String> topLevelTypes(List<String> fileNames) {
+    /** The classes which have no outer class among the others, as that one's source holds them. */
+    private static List<String> topLevelTypes(List<String> fileNames, FailableFunction<String, byte[], IOException> read)
+            throws IOException {
         Set<String> types = new HashSet<>();
         for (String name : fileNames) {
             if (name.endsWith(SUFFIX) && !name.endsWith("module-info.class") && !name.startsWith("META-INF/")) {
@@ -115,12 +124,52 @@ record Input(Loader loader, List<String> types) {
         }
         List<String> topLevel = new ArrayList<>();
         for (String type : types) {
-            int dollar = type.indexOf('$', type.lastIndexOf('/') + 1);
-            if (dollar < 0 || !types.contains(type.substring(0, dollar))) {
+            // a dollar sign is also allowed in the name of a top-level class, so only the class file can tell
+            String outer = type.indexOf('$', type.lastIndexOf('/') + 1) < 0 ? null : outerClass(read.apply(type));
+            if (outer == null || !types.contains(outer)) {
                 topLevel.add(type);
             }
         }
         topLevel.sort(null);
         return topLevel;
+    }
+
+    /** The class which a nested, local or anonymous class belongs to, or {@code null} for any other class. */
+    private static String outerClass(byte[] classFile) {
+        OuterClassFinder finder = new OuterClassFinder();
+        try {
+            new ClassReader(classFile).accept(finder, ClassReader.SKIP_CODE);
+        } catch (IllegalArgumentException | IndexOutOfBoundsException _) {
+            // decompiling it will report what is wrong with it
+            return null;
+        }
+        return finder.outer;
+    }
+
+    private static final class OuterClassFinder extends ClassVisitor {
+
+        private String name;
+        private String outer;
+
+        OuterClassFinder() {
+            super(Opcodes.ASM9);
+        }
+
+        @Override
+        public void visit(int version, int access, String className, String signature, String superName, String[] interfaces) {
+            name = className;
+        }
+
+        @Override
+        public void visitOuterClass(String owner, String methodName, String descriptor) {
+            outer = owner;
+        }
+
+        @Override
+        public void visitInnerClass(String innerName, String outerName, String simpleName, int access) {
+            if (outerName != null && innerName.equals(name)) {
+                outer = outerName;
+            }
+        }
     }
 }

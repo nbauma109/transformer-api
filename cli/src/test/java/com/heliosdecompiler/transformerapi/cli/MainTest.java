@@ -148,6 +148,63 @@ class MainTest {
     }
 
     @Test
+    void neverWritesThroughALink() throws IOException {
+        Path outside = Files.createDirectories(work.resolve("linked/outside"));
+        Path existing = Files.writeString(outside.resolve("Sample.java"), "untouched");
+        Path folderLink = Files.createDirectories(work.resolve("linked/folder"));
+        Files.createSymbolicLink(folderLink.resolve("demo"), outside);
+        Path fileLink = Files.createDirectories(work.resolve("linked/file/demo"));
+        Files.createSymbolicLink(fileLink.resolve("Sample.java"), existing);
+
+        for (Path out : List.of(folderLink, fileLink.getParent())) {
+            assertEquals(Main.FAILURE, run("-o", out.toString(), jar.toString()));
+            assertTrue(errors.contains("is a symbolic link"), errors);
+        }
+        assertEquals("untouched", Files.readString(existing));
+
+        // the output folder itself is the user's choice
+        Path chosen = Files.createSymbolicLink(work.resolve("linked/chosen"), Files.createDirectories(work.resolve("linked/real")));
+        assertEquals(Main.SUCCESS, run("-o", chosen.toString(), jar.toString()), errors);
+    }
+
+    @Test
+    void decompilesTheClassFileWhichIsGivenEvenIfItWasRenamed() throws IOException {
+        Path renamed = Files.createDirectories(work.resolve("renamed")).resolve("download.class");
+        Files.copy(classes.resolve("demo/Sample.class"), renamed);
+
+        assertEquals(Main.SUCCESS, run(renamed.toString()), errors);
+
+        assertTrue(output.contains("class Sample"), output);
+    }
+
+    @Test
+    void onlyLeavesOutTheClassesWhichAreNested() throws IOException {
+        Path sources = Files.createDirectories(work.resolve("dollar/sources"));
+        Path compiled = work.resolve("dollar/classes");
+        Path outer = Files.writeString(sources.resolve("Foo.java"), """
+                public class Foo {
+                    void run() {
+                        new Object() {}.hashCode();
+                        class Local {}
+                        new Local();
+                    }
+                    class Member {}
+                }
+                """);
+        Path dollar = Files.writeString(sources.resolve("Foo$Helper.java"), "public class Foo$Helper {}");
+        assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", compiled.toString(),
+                outer.toString(), dollar.toString()));
+        Files.writeString(compiled.resolve("Foo$Broken.class"), "not a class");
+        Path out = work.resolve("dollar/out");
+
+        // the broken class is reported, and not silently taken for a nested one
+        assertEquals(Main.FAILURE, run("-o", out.toString(), compiled.toString()));
+
+        assertTrue(errors.contains("Foo$Broken"), errors);
+        assertEquals(List.of("Foo$Helper.java", "Foo.java"), files(out));
+    }
+
+    @Test
     void reportsWhatFailsAndCarriesOn() throws IOException {
         Path out = work.resolve("partial");
         Path text = Files.writeString(work.resolve("text.jar"), "not a JAR");

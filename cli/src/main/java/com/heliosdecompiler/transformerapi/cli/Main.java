@@ -165,6 +165,13 @@ public final class Main {
         if (!file.startsWith(folder)) {
             throw new IOException("Not written, as it would be outside of the output folder");
         }
+        // nor may a link inside of the output folder, which itself may well be one
+        Path root = options.output().toAbsolutePath().normalize();
+        for (Path path = file; !path.equals(root); path = path.getParent()) {
+            if (Files.isSymbolicLink(path)) {
+                throw new IOException("Not written, as " + path + " is a symbolic link");
+            }
+        }
         if (!written.add(file)) {
             throw new IOException("Not written, as another input has a class of the same name");
         }
