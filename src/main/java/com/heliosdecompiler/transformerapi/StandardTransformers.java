@@ -50,7 +50,23 @@ public final class StandardTransformers {
                                                Map<String, String> preferences,
                                                String engineName)
             throws IOException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
-        return Decompilers.decompile(apiLoader, entryInternalName.replaceFirst("^(WEB|BOOT)-INF/classes/", ""), preferences, engineName);
+        return Decompilers.decompile(apiLoader, classesRelativeName(entryInternalName), preferences, engineName);
+    }
+
+    /**
+     * Decompiles like {@link #decompile(Loader, String, Map, String)}, then fills in the methods which could not be
+     * decompiled, as described by {@link Decompiler#decompileAndPatch(Loader, String, Object)}.
+     */
+    public static DecompilationResult decompileAndPatch(Loader apiLoader,
+                                                        String entryInternalName,
+                                                        Map<String, String> preferences,
+                                                        String engineName)
+            throws IOException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+        return Decompilers.decompileAndPatch(apiLoader, classesRelativeName(entryInternalName), preferences, engineName);
+    }
+
+    private static String classesRelativeName(String entryInternalName) {
+        return entryInternalName.replaceFirst("^(WEB|BOOT)-INF/classes/", "");
     }
 
     public static final class Decompilers {
@@ -115,6 +131,18 @@ public final class StandardTransformers {
                 case ENGINE_PROCYON -> PROCYON.decompile(apiLoader, entryInternalName, new MapDecompilerSettings(preferences));
                 case ENGINE_JADX -> JADX.decompile(apiLoader, entryInternalName, new MapJadxArgs(preferences));
                 default -> VINEFLOWER.decompile(apiLoader, entryInternalName, new VineflowerSettings(preferences));
+            };
+        }
+
+        public static DecompilationResult decompileAndPatch(Loader apiLoader,
+                String entryInternalName,
+                Map<String, String> preferences,
+                String engineName)
+                        throws IOException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+            return switch (engineName) {
+                case ENGINE_JD_CORE_V0 -> JD_CORE_V0.decompileAndPatch(apiLoader, entryInternalName, new Preferences(preferences));
+                case ENGINE_JD_CORE, ENGINE_JD_CORE_V1 -> JD_CORE_V1.decompileAndPatch(apiLoader, entryInternalName, preferences);
+                default -> decompile(apiLoader, entryInternalName, preferences, engineName);
             };
         }
     }

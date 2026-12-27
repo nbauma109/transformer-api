@@ -305,14 +305,12 @@ public class Throwable
 
     StackTraceElement[] candidateStackTrace = this.stackTrace;
     this.stackTrace = (StackTraceElement[])UNASSIGNED_STACK.clone();
-    int suppressedSize;
-    ArrayList<Throwable> suppList;
     if (candidateSuppressedExceptions != null)
     {
-      suppressedSize = validateSuppressedExceptionsList(candidateSuppressedExceptions);
+      int suppressedSize = validateSuppressedExceptionsList(candidateSuppressedExceptions);
       if (suppressedSize > 0)
       {
-        suppList = new ArrayList<>(Math.min(100, suppressedSize));
+        ArrayList<Throwable> suppList = new ArrayList<>(Math.min(100, suppressedSize));
         for (Throwable t : candidateSuppressedExceptions)
         {
           Objects.requireNonNull(t, "Cannot suppress a null exception.");
@@ -410,6 +408,6 @@ public class Throwable
   {
     abstract Object lock();
 
-    abstract void println(Object paramObject);
+    abstract void println(Object param1Object);
   }
 }

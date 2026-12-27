@@ -97,6 +97,14 @@ public class Sample {
 ```
 
 
+### Patching methods which failed to decompile
+
+JD-Core V0 and V1 sometimes give up on a method which the other one handles. `StandardTransformers.decompileAndPatch`
+takes the same arguments as `decompile` and fills in such methods from the other JD-Core, marking each of them with a
+`/* Patched from JD-Core V0 */` or `/* Patched from JD-Core V1 */` comment. A patched result has line numbers but no links.
+With the other decompilers it is the same as `decompile`. A `Decompiler` offers the same through `decompileAndPatch` and
+`decompileFromArchiveAndPatch`.
+
 ## Features
 
 - Agnostic loader utility

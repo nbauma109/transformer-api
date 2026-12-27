@@ -167,6 +167,45 @@ public interface Decompiler<S> {
         return decompile(loader, internalName, lineNumberSettings());
     }
 
+    /**
+     * Decompiles like {@link #decompile(Loader, String, Object)}, then fills in the methods which could not be decompiled
+     * with the ones of another decompiler. Only JD-Core V0 and V1 do so, each one patching from the other; with the other
+     * decompilers, this is the same as {@code decompile}.
+     *
+     * <p>When a method is patched, the result holds the patched source, its line numbers and its highest line number, but no
+     * links: declarations, type declarations, references, hyperlinks and strings are empty, as their positions would not
+     * match the patched source. Otherwise, and also when the sources cannot be parsed or the other decompiler fails, the
+     * result is the one of {@code decompile}.</p>
+     *
+     * @param loader       The loader implementation used to load the class
+     * @param internalName The internal name of the class to decompile
+     * @param settings     The settings to use with this decompiler
+     * @return The decompilation result, patched if need be
+     * @throws IOException
+     */
+    default DecompilationResult decompileAndPatch(Loader loader, String internalName, S settings) throws IOException {
+        return decompile(loader, internalName, settings);
+    }
+
+    /** {@link #decompileFromArchive(String, String, String)}, patched as in {@link #decompileAndPatch(Loader, String, Object)}. */
+    default DecompilationResult decompileFromArchiveAndPatch(String archivePath, String pkg, String className) throws IOException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+        Path path = Paths.get(archivePath);
+        try (InputStream in = Files.newInputStream(path)) {
+            ZipLoader zipLoader = new ZipLoader(in);
+            Loader loader = new Loader(zipLoader::canLoad, zipLoader::load, path.toUri());
+            String internalName = buildInternalName(pkg, className);
+            return decompileAndPatch(loader, internalName, lineNumberSettings());
+        }
+    }
+
+    /** {@link #decompile(String, String, String)}, patched as in {@link #decompileAndPatch(Loader, String, Object)}. */
+    default DecompilationResult decompileAndPatch(String rootLocation, String pkg, String className) throws IOException, IllegalAccessException, IllegalArgumentException, InvocationTargetException {
+        FileLoader fileLoader = new FileLoader(rootLocation, pkg, className);
+        Loader loader = new Loader(fileLoader::canLoad, fileLoader::load, Paths.get(rootLocation).toUri());
+        String internalName = buildInternalName(pkg, className);
+        return decompileAndPatch(loader, internalName, lineNumberSettings());
+    }
+
     default String buildInternalName(String pkg, String className) {
         StringBuilder sb = new StringBuilder();
         if (StringUtils.isNotEmpty(pkg)) {

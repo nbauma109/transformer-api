@@ -20,6 +20,7 @@ package com.heliosdecompiler.transformerapi.decompilers.jd;
 import org.apache.commons.lang3.time.StopWatch;
 import org.jd.core.v1.ClassFileToJavaSourceDecompiler;
 import org.jd.core.v1.printer.ClassFilePrinter;
+import org.jd.core.v1.util.MethodPatcher;
 import org.jd.core.v1.util.StringConstants;
 
 import com.heliosdecompiler.transformerapi.common.Loader;
@@ -29,6 +30,7 @@ import java.io.IOException;
 import java.util.Map;
 
 import jd.core.DecompilationResult;
+import jd.core.preferences.Preferences;
 
 public class JDCoreV1Decompiler extends Decompiler.AbstractDecompiler implements Decompiler<Map<String, String>> {
 
@@ -50,6 +52,20 @@ public class JDCoreV1Decompiler extends Decompiler.AbstractDecompiler implements
         time = stopWatch.getTime();
 
         return printer.getResult();
+    }
+
+    @Override
+    public DecompilationResult decompileAndPatch(Loader loader, String internalName, Map<String, String> preferences) throws IOException {
+        StopWatch stopWatch = StopWatch.createStarted();
+
+        DecompilationResult result = MethodPatching.patch(decompile(loader, internalName, preferences), preferences,
+                MethodPatcher.Fallback.JD_CORE_V0,
+                options -> decompile(loader, internalName, options),
+                options -> new JDCoreV0Decompiler(getName()).decompile(loader, internalName, new Preferences(options)));
+
+        time = stopWatch.getTime();
+
+        return result;
     }
 
     @Override
