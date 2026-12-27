@@ -27,7 +27,7 @@ public class Throwable implements Serializable {
   private static class SentinelHolder {
     public static final StackTraceElement STACK_TRACE_ELEMENT_SENTINEL = new StackTraceElement("", "", null, Integer.MIN_VALUE);
 
-    public static final StackTraceElement[] STACK_TRACE_SENTINEL = new StackTraceElement[] { STACK_TRACE_ELEMENT_SENTINEL };
+    public static final StackTraceElement[] STACK_TRACE_SENTINEL = { STACK_TRACE_ELEMENT_SENTINEL };
   }
 
   private static final StackTraceElement[] UNASSIGNED_STACK = new StackTraceElement[0];
@@ -118,6 +118,7 @@ public class Throwable implements Serializable {
     this.cause = t;
   }
 
+  @Override
   public String toString() {
     String s = getClass().getName();
     String message = getLocalizedMessage();
@@ -192,10 +193,12 @@ public class Throwable implements Serializable {
       this.printStream = printStream;
     }
 
+    @Override
     Object lock() {
       return this.printStream;
     }
 
+    @Override
     void println(Object o) {
       this.printStream.println(o);
     }
@@ -208,10 +211,12 @@ public class Throwable implements Serializable {
       this.printWriter = printWriter;
     }
 
+    @Override
     Object lock() {
       return this.printWriter;
     }
 
+    @Override
     void println(Object o) {
       this.printWriter.println(o);
     }
