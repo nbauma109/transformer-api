@@ -157,8 +157,7 @@ record Input(Loader loader, List<String> types, List<String> hidden) {
                 topLevel.add(type);
             }
         }
-        topLevel.sort(null);
-        return topLevel;
+        return topLevel.stream().sorted().toList();
     }
 
     /** The class which a nested, local or anonymous class belongs to, or {@code null} for any other class. */
