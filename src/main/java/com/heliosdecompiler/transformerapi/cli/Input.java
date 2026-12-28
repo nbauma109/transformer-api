@@ -27,7 +27,6 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -158,8 +157,7 @@ record Input(Loader loader, List<String> types, List<String> hidden) {
                 topLevel.add(type);
             }
         }
-        Collections.sort(topLevel);
-        return topLevel;
+        return topLevel.stream().sorted().toList();
     }
 
     /** The class which a nested, local or anonymous class belongs to, or {@code null} for any other class. */
