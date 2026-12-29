@@ -29,6 +29,11 @@ public final class JDLoader implements org.jd.core.v1.api.loader.Loader {
     }
 
     @Override
+    public Object getClassFileCacheKey() {
+        return loader;
+    }
+
+    @Override
     public byte[] load(String internalName) throws IOException {
         return loader.load(internalName);
     }
