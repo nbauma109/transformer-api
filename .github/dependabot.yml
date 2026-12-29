@@ -22,6 +22,8 @@ updates:
       default-days: 3
       exclude:
         - "io.github.nbauma109:*"
+        - "com.github.nbauma109:*"
+        - "com.github.nbauma109.*:*"
 
   - package-ecosystem: "github-actions"
     directory: "/" # Location of GitHub Actions workflows
