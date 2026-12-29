@@ -113,8 +113,8 @@
 
                public void method2() {
 /*104*/            new Thread(() -> {
-                       TestCompact.this.log("Inner3.method2a");
-/*107*/                TestCompact.this.log("Inner3.method2b");
+/*105*/                TestCompact.this.log("Inner3.method2a");
+/*106*/                TestCompact.this.log("Inner3.method2b");
                    }).start();
                }
 
