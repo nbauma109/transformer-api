@@ -1,6 +1,18 @@
 version: 2
+registries:
+  # Public JetBrains repository and its release CDN (anonymous access).
+  # Dependabot requires explicit registries for hosts outside its egress allowlist.
+  intellij-releases:
+    type: maven-repository
+    url: https://www.jetbrains.com/intellij-repository/releases/
+  intellij-releases-cdn:
+    type: maven-repository
+    url: https://d2cico3c979uwg.cloudfront.net/
 updates:
   - package-ecosystem: "maven"
+    registries:
+      - intellij-releases
+      - intellij-releases-cdn
     directory: "/" # Location of package manifests
     schedule:
       interval: "daily"
