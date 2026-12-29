@@ -32,7 +32,7 @@
     <maven.compiler.release>25</maven.compiler.release>
     <version.asm>9.11.1</version.asm>
     <version.jadx>1.5.6</version.jadx>
-    <version.procyon>0.6.2</version.procyon>
+    <version.procyon>0.6.3</version.procyon>
     <version.fernflower>263.9005.84</version.fernflower>
 
   <!-- ======================================================================
